@@ -23,7 +23,7 @@ export function crowdMaterial() {
                      mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * vGlow;
-        float rim = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.5);
+        float rim = pow(1.0 - clamp(dot(normalize(vNormal + 1e-5), normalize(vViewPosition)), 0.0, 1.0), 2.5);
         totalEmissiveRadiance += vTeam * rim * 0.35;
         totalEmissiveRadiance += vec3(1.0, 0.92, 0.8) * vFx.x;                                  // hit flash
         totalEmissiveRadiance += vec3(1.0, 0.16, 0.05) * vFx.z * (0.06 + rim * 1.1);            // frenzy

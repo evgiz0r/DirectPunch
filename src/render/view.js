@@ -110,7 +110,7 @@ export class View {
     v.run += ((u.runT > 0.9 && u.def.charge && u.charged ? 1 : 0) - v.run) * k;
     v.stun += ((u.stunT > 0 && u.tossT <= 0 ? 1 : 0) - v.stun) * k;
     v.frost += ((u.slowT > 0 ? 1 : 0) - v.frost) * k; v.frenzy += ((u.hasteT > 0 ? 1 : 0) - v.frenzy) * k;
-    v.flash = Math.max(0, v.flash - dt * 7); v.flinch = Math.max(0, v.flinch - dt * 4.5);
+    v.flash = Math.max(0, v.flash - dt * 5); v.flinch = Math.max(0, v.flinch - dt * 4.5);
     const speed = Math.hypot(u.vx, u.vz);
     v.phase += dt * speed * (T.kind === 'machine' ? 2.2 : 2.55 / Math.max(0.9, T.scale * 0.95));
     const x = lerp(v.px, v.x, alpha), z = lerp(v.pz, v.z, alpha);
@@ -128,7 +128,7 @@ export class View {
     };
     const lvl = u.hero ? 1 + 0.02 * u.hero.lvl : 1;
     M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, yaw).multiply(Q2.setFromAxisAngle(X, tilt)), S.setScalar(T.scale * lvl * (0.6 + 0.4 * born)));
-    this.crowd.draw(u.type, M, st, this.colors[u.team], [v.flash * 0.45, (1 - born) * 0.9, v.frenzy, v.frost], TIP);
+    this.crowd.draw(u.type, M, st, this.colors[u.team], [v.flash * 0.2, (1 - born) * 0.9, v.frenzy, v.frost], TIP);
     v.y = y;
     // Weapon arcs
     if (atk > 0.3 && v.slashed !== u.atkN && T.kind !== 'machine' && u.def.range < 2) {
@@ -202,7 +202,7 @@ export class View {
         const id = `${s.kind}_${this.factions[s.team]}`, T = this.crowd.type(id).model;
         M.compose(P.set(s.x, 0, s.z), Q.setFromAxisAngle(Y, dirOf(s.team) * Math.PI / 2), S.setScalar(T.scale));
         // Structures of both teams can share a model when armies mirror each other.
-        this.crowd.draw(id, M, { ...REST, t: this.time, flinch: v.flinch, dead: v.dead }, this.colors[s.team], [v.flash * 0.25, Math.max(0, (v.dead - 1) * 3.5), 0, 0]);
+        this.crowd.draw(id, M, { ...REST, t: this.time, flinch: v.flinch, dead: v.dead }, this.colors[s.team], [v.flash * 0.08, Math.max(0, (v.dead - 1) * 3.5), 0, 0]);
       }
       if (s.dead) continue;
       const f = s.hp / s.maxHp, big = s.kind === 'fort';
@@ -247,7 +247,7 @@ export class View {
     switch (e.type) {
       case 'hit': {
         const v = e.b ? this.structs[e.id] : this.units.get(e.id);
-        if (v) { v.flash = 1; v.flinch = Math.min(1, 0.45 + e.dmg / 90); v.side = Math.random() < 0.5 ? 1 : -1; }
+        if (v) { if (this.time - (v.flashed ?? -1) > 0.5) { v.flash = 1; v.flashed = this.time; } v.flinch = Math.min(1, 0.45 + e.dmg / 90); v.side = Math.random() < 0.5 ? 1 : -1; }
         if (e.kind === 'melee') {
           const dx = Math.sign(e.x - e.fromX), y = e.b ? rand(1, 2.5) : e.y + 1.1, x = e.b ? e.x - dx * (e.id % 2 ? 2 : 1.6) : e.x - dx * 0.3;
           fx.burst(x, y, e.z, e.b ? 5 : 4, e.b ? 0xd8c8a8 : 0xffe0a0, { shape: 1, speed: 6, up: 1.5, size: 0.2, life: 0.28, grav: 12, bright: 1.6 });
@@ -283,8 +283,8 @@ export class View {
       case 'death': this.death(e); break;
       case 'spawn': {
         const c = this.colors[e.team], hero = !!UNITS[e.kind].hero;
-        fx.pillar(e.x, e.z, hero ? 1.3 : 0.75, hero ? 12 : 6, c, hero ? 1.1 : 0.55, hero ? 1.1 : 0.3);
-        fx.pillar(e.fromX, e.z, 0.7, 4, c, 0.5, 0.3);
+        fx.pillar(e.x, e.z, hero ? 1.3 : 0.75, hero ? 12 : 6, c, hero ? 1.2 : 0.8, hero ? 0.6 : 0.16);
+        fx.pillar(e.fromX, e.z, 0.7, 4, c, 0.8, 0.14);
         fx.burst(e.x, 0.4, e.z, 5, c, { speed: 1.5, up: 3, size: 0.35, life: 0.7, bright: 1.6 });
         break;
       }
@@ -349,10 +349,10 @@ export class View {
 
   boom(x, z, r, color) {
     const { fx } = this;
-    fx.flat('shock', x, 0.4, z, r * 1.7, color, 0.75, { alpha: 1.8 }); fx.flat('light', x, 0.5, z, r * 1.4, color, 0.5, { alpha: 2 }); fx.flat('crack', x, 0.18, z, r * 0.95, 0xff6a1a, 5.5);
+    fx.flat('shock', x, 0.4, z, r * 1.7, color, 0.75, { alpha: 1.8 }); fx.flat('light', x, 0.5, z, r * 1.4, color, 0.6, { alpha: 0.9 }); fx.flat('crack', x, 0.18, z, r * 0.95, 0xff6a1a, 5.5);
     fx.burst(x, 0.8, z, 80, [0xff7a2a, 0xffc85a, 0xff4a1a], { speed: 13, up: 6, size: 1.2, life: 0.8, bright: 1.8, spread: 1.2, drag: 1.6 });
     fx.burst(x, 0.5, z, 26, 0x4a3c38, { shape: 3, speed: 9, up: 10, size: 0.5, life: 1.4, grav: 20, solid: 1, spin: 9 }); fx.burst(x, 1, z, 18, 0x4a4244, { shape: 2, solid: 1, speed: 5, up: 4, size: 2.4, life: 1.6, end: 2, alpha: 0.6, drag: 1.5 });
-    fx.ringDust(x, z, r * 0.7, 26, 0x9a8a78); fx.flash(x, 4, z, color, 320, 0.7); fx.shake = 0.75; this.sound('boom', x);
+    fx.ringDust(x, z, r * 0.7, 26, 0x9a8a78); fx.flash(x, 4, z, color, 320, 0.7); fx.shake = 0.6; this.sound('boom', x);
   }
 
   impact(e) {

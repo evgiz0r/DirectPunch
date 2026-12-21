@@ -25,12 +25,14 @@ const flatFragment = `
       float poly = cos(floor(.5+s/2.094)*2.094-s)*r; v += smoothstep(.02,0.,abs(poly-.4)); float s2 = -an+uT*.5+.5; float poly2 = cos(floor(.5+s2/2.094)*2.094-s2)*r; v += smoothstep(.02,0.,abs(poly2-.4));
       v += step(.5,fract(s*3.8))*step(.83,r)*step(r,.9)*.7; v += .12*(1.-r); float f = smoothstep(0.,.12,uK)*(1.-smoothstep(.75,1.,uK)); col = uC*v*f*uA; a = v*f*.2; }
     else if (uMode==3) { float e = smoothstep(.55,.95,r)*smoothstep(1.,.95,r); float head = mix(2.4,-2.6,clamp(uK*1.6,0.,1.)); float tail = smoothstep(head+2.6,head,an)*step(head,an); float v = e*tail*(1.-uK); col = uC*v*uA*2.; a = v*.3; }
-    else if (uMode==4) { float v = pow(1.-r,2.)*(1.-uK); col = uC*v*uA; a = 0.; }
+    else if (uMode==4) { float v = pow(max(0.,1.-r),2.)*(1.-uK); col = uC*v*uA; a = 0.; }
     else if (uMode==5) { float f = smoothstep(0.,.1,uK)*(1.-smoothstep(.8,1.,uK)); float cr = abs(fb(p*4.)-.5); float v = smoothstep(1.,.5,r+fb(p*6.)*.3); col = (uC*.16+vec3(.5,.75,1.)*smoothstep(.04,.0,cr)*.4)*v*f*uA; a = v*f*.4; }
     else { float f = smoothstep(0.,.12,uK)*(1.-smoothstep(.85,1.,uK)); float s = r*3.-uT*1.4; mat2 m = mat2(cos(s),-sin(s),sin(s),cos(s)); float v = fb(m*p*2.6+4.)*smoothstep(1.,.45,r); a = clamp(v*1.7,0.,1.)*f*.85; col = mix(vec3(.05,.05,.09),uC*.5,smoothstep(.45,.75,v))*a; }
     gl_FragColor = vec4(col, a);
   }`;
 
+// In these shaders, keep the base of every pow() at or above zero: at triangle edges the
+// inputs overshoot slightly, and one broken pixel turns the whole screen black through the glow.
 export class Fx {
   constructor(scene) {
     this.scene = scene;
@@ -159,7 +161,7 @@ export class Fx {
     const mat = new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uK: { value: 0 }, uC: { value: new THREE.Color(color) }, uA: { value: alpha }, uT: { value: 0 } },
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-      fragmentShader: 'varying vec2 vUv; uniform float uK,uA,uT; uniform vec3 uC; void main(){ float f=smoothstep(0.,.1,uK)*(1.-smoothstep(.45,1.,uK)); float s=.65+.35*sin(vUv.x*50.+sin(vUv.x*23.+uT*4.)*3.); gl_FragColor=vec4(uC*s*pow(1.-vUv.y,1.3)*f*uA,1.); }',
+      fragmentShader: 'varying vec2 vUv; uniform float uK,uA,uT; uniform vec3 uC; void main(){ float f=smoothstep(0.,.1,uK)*(1.-smoothstep(.45,1.,uK)); float s=.65+.35*sin(vUv.x*50.+sin(vUv.x*23.+uT*4.)*3.); gl_FragColor=vec4(uC*s*pow(max(0.,1.-vUv.y),1.3)*f*uA,1.); }',
     });
     const m = new THREE.Mesh(this.tube, mat);
     m.position.set(x, 0, z); m.renderOrder = 4;
@@ -178,9 +180,9 @@ export class Fx {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aDir', new THREE.BufferAttribute(dir, 3)); g.setAttribute('aSide', new THREE.BufferAttribute(side, 1)); g.setIndex(idx);
     const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uC: { value: new THREE.Color(color) }, uA: { value: 1 }, uW: { value: width } },
       vertexShader: 'attribute vec3 aDir; attribute float aSide; varying float vS; uniform float uW; void main(){ vS=aSide; vec4 a=modelViewMatrix*vec4(position,1.); vec3 d=normalize((modelViewMatrix*vec4(aDir,0.)).xyz); vec2 n=normalize(vec2(-d.y,d.x)+1e-4); a.xy+=n*aSide*uW*2.4; gl_Position=projectionMatrix*a; }',
-      fragmentShader: 'varying float vS; uniform vec3 uC; uniform float uA; void main(){ float s=abs(vS); float core=smoothstep(.35,.05,s); gl_FragColor=vec4((uC*pow(1.-s,1.6)*2.2+vec3(core)*2.5)*uA,1.); }' });
+      fragmentShader: 'varying float vS; uniform vec3 uC; uniform float uA; void main(){ float s=abs(vS); float core=smoothstep(.35,.05,s); gl_FragColor=vec4((uC*pow(max(0.,1.-s),1.6)*2.2+vec3(core)*2.5)*uA,1.); }' });
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = 6;
-    this.add(m, dur, (k) => { mat.uniforms.uA.value = (1 - k) * (k < 0.25 ? 1 : 0.55 + 0.45 * Math.sin(k * 60)); }, () => { g.dispose(); mat.dispose(); });
+    this.add(m, dur, (k) => { mat.uniforms.uA.value = 0.7 * (1 - k); }, () => { g.dispose(); mat.dispose(); });
   }
 
   beam(a, b, color, dur = 0.45) {
@@ -189,8 +191,11 @@ export class Fx {
   }
 
   flash(x, y, z, color, power = 60, dur = 0.35) {
+    power = Math.min(45, power * 0.3); dur = Math.max(0.45, dur); // a warm swell, not a strobe
+    if (this.time - (this.lastFlash ?? -1) < 0.3 && power < 25) return;
+    this.lastFlash = this.time;
     const l = this.lights.reduce((a, b) => ((a.userData.v || 0) <= (b.userData.v || 0) ? a : b));
-    l.position.set(x, y, z); l.color.set(color); l.userData.v = l.userData.p = power; l.userData.d = dur;
+    l.position.set(x, y, z); l.color.set(color); l.userData.t = 0; l.userData.v = l.userData.p = power; l.userData.d = dur;
   }
 
   spike(x, z, s, dur = 1.7) {
@@ -257,7 +262,7 @@ export class Fx {
     this.time += dt;
     this.shake = Math.max(0, this.shake - dt * 1.7);
     this.stepParticles(dt);
-    for (const l of this.lights) { const u = l.userData; if (u.v > 0) { u.v = Math.max(0, u.v - u.p * dt / u.d); l.intensity = u.v; } else l.intensity = 0; }
+    for (const l of this.lights) { const u = l.userData; if (u.v > 0) { u.v = Math.max(0, u.v - u.p * dt / u.d); u.t += dt; l.intensity = u.v * Math.min(1, u.t / 0.12); } else l.intensity = 0; }
     const now = this.items, keep = [];
     this.items = keep; // effects that start others while finishing push onto the new list
     for (const it of now) {

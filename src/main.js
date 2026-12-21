@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { EffectComposer } from '../vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '../vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '../vendor/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from '../vendor/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from '../vendor/jsm/postprocessing/OutputPass.js';
 import { Sim, cellPos } from './sim.js';
 import { AI } from './ai.js';
@@ -33,7 +34,13 @@ class Game {
     this.lightUp();
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.42, 0.55, 0.92);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.26, 0.5, 1);
+    // A safety net: the glow would spread one invalid pixel over the whole screen.
+    this.composer.addPass(new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; bvec3 bad = isnan(c); bvec3 inf = isinf(c); if (any(bad) || any(inf)) c = vec3(0.); gl_FragColor = vec4(clamp(c, 0., 8.), 1.); }',
+    }));
     this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     this.quality = 2; this.autoQuality = true; this.slowFrames = 0;
     this.input();
