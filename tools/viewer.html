@@ -1,0 +1,24 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Model viewer</title>
+<style>body{margin:0;background:#556}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"../vendor/three.module.min.js"}}</script>
+<script type="module">
+// Development page: every model in a row, in one pose. ?ids=a,b&pose=atk&k=0.2&n=1&yaw=0.6
+import * as THREE from 'three';
+import { Crowd } from '../src/render/crowd.js';
+import { MODELS } from '../src/render/models.js';
+const q = new URLSearchParams(location.search);
+const ids = (q.get('ids') || Object.keys(MODELS).filter((k) => !k.includes('_')).join()).split(',');
+const cols = Number(q.get('cols') || 6), rows = Math.ceil(ids.length / cols), gap = Number(q.get('gap') || 3.6);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setSize(innerWidth, innerHeight); r.toneMapping = THREE.ACESFilmicToneMapping; document.body.append(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x6b7280);
+scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x6b5a48, 1.6)); const s = new THREE.DirectionalLight(0xffe6c0, 3); s.position.set(-4, 8, 6); scene.add(s);
+const w = cols * gap / 2, h = w * innerHeight / innerWidth;
+const cam = new THREE.OrthographicCamera(-w, w, h, -h, 0.1, 100); cam.position.set(0, 8, 20); cam.lookAt(0, 0, 0);
+const crowd = new Crowd(scene), m = new THREE.Matrix4(), S = new THREE.Vector3(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0);
+window.draw = (o) => { crowd.begin();
+  ids.forEach((id, i) => { const model = crowd.type(id).model; const x = (i % cols - (cols - 1) / 2) * gap, y = ((rows - 1) / 2 - Math.floor(i / cols)) * (2 * h / rows) - Number(q.get('low') || 1.2);
+    const st = { t: 1 + i, seed: i, mv: 0, phase: 0, run: 0, atk: -1, atkN: 0, cast: -1, ult: false, spin: 0, stun: 0, air: 0, dead: 0, cheer: 0, gest: 0, flinch: 0, side: 1, busy: 0, ...o };
+    m.compose(new THREE.Vector3(x, y + (model.kind === 'flyer' ? 0.8 : 0), 0), Q.setFromAxisAngle(Y, o.yaw ?? 0.7), S.setScalar(model.scale * Number(q.get('zoom') || 1)));
+    crowd.draw(id, m, st, new THREE.Color(o.team ?? 0x3d86f0), o.fx ?? [0, 0, 0, 0]); }); crowd.end(); r.render(scene, cam); };
+draw(JSON.parse(q.get('state') || '{}')); window.ready = true;
+</script>
