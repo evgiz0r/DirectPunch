@@ -92,7 +92,7 @@ class Game {
     this.open(['dawn', 'ember'], [3.2, 3.2], -1);
     this.ais = [new AI(this.sim, 0, 'hard', 5), new AI(this.sim, 1, 'hard', 9)];
     this.sim.teams.forEach((T) => { T.gold = 5200; T.tier = 3; });
-    for (let i = 0; i < 46 / TICK; i++) { this.ais.forEach((a) => a.step(TICK * 8)); this.sim.step(); if (i % 5 === 0) this.sim.events.length = 0; }
+    for (let i = 0; i < 60 / TICK; i++) { this.ais.forEach((a) => a.step(TICK * 8)); this.sim.step(); if (i % 5 === 0) this.sim.events.length = 0; }
     this.sim.events.length = 0;
     Object.assign(this.cam, { x: 0, z: 0, d: 27, tx: 0, tz: 0, td: 27 });
   }

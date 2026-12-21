@@ -104,3 +104,4 @@ h1 { margin: 0; font-size: clamp(52px, 8vw, 84px); line-height: .95; text-shadow
 }
 @media (max-height: 560px) { #heroes { display: none; } .army .pic { height: 90px; } h1 { font-size: 46px; } }
 @media (prefers-reduced-motion: reduce) { #clock.soon { animation: none; } #banner.show { animation-timing-function: steps(1); } }
+@media (max-height: 700px) { #menu h1 { font-size: 54px; } #menu .lead { font-size: 17px; margin: 6px 0 12px; } .army .pic { height: 96px; } #levels { margin-top: 10px; } #levelText { margin: 5px 0 10px; } }
