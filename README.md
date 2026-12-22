@@ -4,6 +4,8 @@ A one-on-one browser strategy game against the computer, in the spirit of the Wa
 
 ## Play
 
+Play online at https://evgiz0r.github.io/DirectPunch/, or run it yourself:
+
 ```
 npm start
 ```
@@ -41,3 +43,5 @@ npm run balance -- 10    # computer against computer, 10 games per pairing
 ```
 
 `tools/viewer.html` shows every model in any pose while the server is running. Three.js is included in `vendor/` under its MIT licence.
+
+The online version is served by GitHub Pages from the `gh-pages` branch. To update it, push the finished version there.
