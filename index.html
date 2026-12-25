@@ -18,9 +18,9 @@
   <div id="purse"><b id="gold">0</b><span id="income"></span></div>
 
   <div id="war">
-    <div class="side" id="sideL"><div class="who"><span></span><em></em></div><div class="bar fort"><i></i></div><div class="bar tower"><i></i></div></div>
+    <div class="side" id="sideL"><div class="who"><span></span><em></em></div><div class="bar fort"><i></i></div><div class="towers"><div class="bar tower"><i></i></div><div class="bar tower"><i></i></div></div></div>
     <div id="clock"><svg viewBox="0 0 80 80" aria-hidden="true"><circle cx="40" cy="40" r="35"/><circle id="dial" cx="40" cy="40" r="35" pathLength="100"/></svg><b id="count">20</b><span id="waveNo">Wave 1</span></div>
-    <div class="side" id="sideR"><div class="who"><em></em><span></span></div><div class="bar fort"><i></i></div><div class="bar tower"><i></i></div></div>
+    <div class="side" id="sideR"><div class="who"><em></em><span></span></div><div class="bar fort"><i></i></div><div class="towers"><div class="bar tower"><i></i></div><div class="bar tower"><i></i></div></div></div>
     <canvas id="lane" width="720" height="44" title="The lane. Click to look there."></canvas>
     <div id="scout"></div>
   </div>
@@ -37,11 +37,13 @@
   <div id="picked" hidden><span></span><button id="sell"></button><button id="unpick">Keep</button></div>
   <div id="tip" hidden></div>
   <div id="bar">
-    <section><h2>Army</h2><div id="unitCards" class="cards"></div></section>
-    <section><h2 id="heroHead">Heroes</h2><div id="heroCards" class="cards"></div></section>
-    <section><h2>Upgrades</h2><div id="upCards" class="cards"></div></section>
+    <section class="s-army"><h2>Army</h2><div id="unitCards" class="cards"></div></section>
+    <section class="s-heroes"><h2 id="heroHead">Heroes</h2><div id="heroCards" class="cards"></div></section>
+    <section class="s-ups"><h2>Whole army</h2><div id="upCards" class="cards"></div></section>
   </div>
 </div>
+
+<div id="panel" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="panelTitle" tabindex="-1"></div></div>
 
 <div id="banner" aria-live="polite"></div>
 

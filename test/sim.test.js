@@ -123,6 +123,12 @@ test('taking damage pays, and the fortress strikes back', () => {
   assert.ok(e.hp < e.maxHp * 0.7, 'wrath hurts attackers');
 });
 
+test('late in a match the shrine decides it', () => {
+  const s = new Sim(); s.wave = RULES.shrineWave + 5; s.nextWave = 1e9; s.mid = { owner: 1, prog: -1 };
+  run(s, 300);
+  assert.equal(s.winner, 1);
+});
+
 test('a doctrine opens its unit and changes the army', () => {
   const s = rich({ factions: ['ember', 'dawn'] });
   assert.match(s.blocked(0, 'rhino'), /Beast Pens/);

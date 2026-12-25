@@ -12,8 +12,10 @@ import { View } from './render/view.js';
 import { Crowd } from './render/crowd.js';
 import { Sound } from './audio.js';
 import { UI } from './ui.js';
-import { UNITS, FACTIONS, MAP, TICK, DIFFICULTY } from './data.js';
+import { UNITS, FACTIONS, MAP, RULES, TICK, DIFFICULTY } from './data.js';
+import { DOCTRINES, SPECS, PATHS } from './tech.js';
 
+const EDGE = MAP.halfLen - 4; // how far the camera may look
 const G = MAP.grid, SPEEDS = [1, 2, 3], QUALITY = ['Low', 'Medium', 'High'];
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const damp = (a, b, l, dt) => a + (b - a) * (1 - Math.exp(-l * dt));
@@ -72,8 +74,9 @@ class Game {
       crowd.begin();
       const T = crowd.type(id).model;
       m.makeRotationY(T.kind === 'machine' || T.kind === 'flyer' ? 0.75 : 0.45);
-      crowd.draw(id, m, rest, new THREE.Color(FACTIONS[u.faction].color), [0, 0, 0, 0]); crowd.end();
-      const [y, d] = { biped: T.scale > 1.35 && !u.hero ? [1.65, 5.2] : [1.72, 3.9], mounted: [1.75, 7.4], flyer: [0.35, 8], machine: [0.75, 6.8] }[T.kind];
+      crowd.draw(id, m, rest, new THREE.Color(FACTIONS[u.faction || (id === 'turret' ? 'dawn' : 'ember')].color), [0, 0, 0, 0]); crowd.end();
+      let [y, d] = { biped: T.scale > 1.35 && !u.hero ? [1.65, 5.2] : [1.72, 3.9], mounted: [1.75 * T.scale, 7.4 * T.scale], flyer: [0.35, 8 * Math.min(1, T.scale + 0.1)], machine: [0.75, 6.8] }[T.kind];
+      if (id === 'sapper') { y = 1.75; d = 5.6; }
       cam.position.set(0, y + d * 0.1, d); cam.lookAt(0, y, 0);
       r.render(scene, cam); out[id] = this.canvas.toDataURL('image/png');
     }
@@ -90,7 +93,7 @@ class Game {
     this.view.sound = (n, x) => { if (this.mode === 'play') this.sound.play(n, x); };
     this.view.text = (x, y, z, t, cls) => this.floatText(x, y, z, t, cls);
     this.view.fx.density = [0.4, 0.7, 1][this.quality];
-    this.acc = 0; this.slow = 0; this.placing = null; this.ended = false; this.paused = false;
+    this.acc = 0; this.slow = 0; this.placing = null; this.ended = false; this.paused = false; this.ui.closePanel();
   }
 
   /** The battle that plays behind the menu. */
@@ -98,7 +101,7 @@ class Game {
     this.mode = 'menu'; this.ui.hide();
     this.open(['dawn', 'ember'], [3.2, 3.2], -1);
     this.ais = [new AI(this.sim, 0, 'hard', 5), new AI(this.sim, 1, 'hard', 9)];
-    this.sim.teams.forEach((T) => { T.gold = 5200; T.tier = 3; });
+    this.sim.teams.forEach((T) => { T.gold = 5200; T.tier = 3; T.doctrine = Object.keys(DOCTRINES[T.faction])[Math.random() * 3 | 0]; });
     for (let i = 0; i < 60 / TICK; i++) { this.ais.forEach((a) => a.step(TICK * 8)); this.sim.step(); if (i % 5 === 0) this.sim.events.length = 0; }
     this.sim.events.length = 0;
     Object.assign(this.cam, { x: 0, z: 0, d: 27, tx: 0, tz: 0, td: 27 });
@@ -132,15 +135,39 @@ class Game {
   }
 
   playing() { return this.mode === 'play' && this.sim.winner < 0; }
-  upgrade(kind) { if (!this.playing()) return; const why = this.sim.upgradeBlocked(0, kind); if (why) this.ui.hint(why, 1.8, true); else { this.sim.upgrade(0, kind); if (kind === 'tier') this.ui.banner(`Tier ${this.sim.teams[0].tier}`, 'New units and another hero are ready'); } }
-  master(type) { if (!this.playing()) return; const why = this.sim.masteryBlocked(0, type); if (why) this.ui.hint(why, 1.8, true); else { this.sim.master(0, type); this.ui.hint(`${UNITS[type].mastery.name} learned`, 2); } }
+  upgrade(kind) {
+    if (!this.playing()) return;
+    if (kind === 'tier' && this.sim.teams[0].tier === 1) { this.ui.openDoctrines(); return; }
+    const why = this.sim.upgradeBlocked(0, kind);
+    if (why) { this.ui.hint(why, 1.8, true); return; }
+    this.sim.upgrade(0, kind);
+    if (kind === 'tier') this.ui.banner(`Tier ${this.sim.teams[0].tier}`, 'New units, a third hero, and your doctrine grows stronger');
+  }
+
+  takeDoctrine(id) {
+    if (!this.playing() || !this.sim.upgrade(0, 'tier', id)) return;
+    const d = DOCTRINES[this.sim.teams[0].faction][id];
+    this.ui.closePanel(); this.ui.banner(d.name, `Tier 2 reached. ${UNITS[d.unit].name} unlocked`);
+  }
+
+  specialise(type, i) {
+    if (!this.playing() || !this.sim.specialise(0, type, i)) return;
+    this.ui.closePanel(); this.ui.hint(`${UNITS[type].name}: ${SPECS[type][i].name} learned`, 2.4);
+  }
+
+  takePath(slotId, i) {
+    const s = this.sim.teams[0].slots.find((q) => q.id === slotId);
+    if (!this.playing() || !this.sim.choosePath(0, slotId, i)) return;
+    this.ui.closePanel(); this.ui.hint(`${UNITS[s.type].name} takes the path of the ${PATHS[s.type][i].name}`, 2.6);
+  }
+
   select(slot) { this.picked = slot; if (this.view) this.view.selected = slot?.id ?? null; this.ui.selected(slot); }
   sellSelected() { if (this.picked && this.playing()) { const s = this.picked; this.select(null); this.sim.sell(0, s.id); } }
   togglePause() { if (!this.playing()) return; this.paused = !this.paused; document.getElementById('pause').textContent = this.paused ? 'Resume' : 'Pause'; this.ui.hint(this.paused ? 'Paused. You can still build.' : '', this.paused ? 0 : 0.01); }
   setSpeed(s) { this.speed = s; document.getElementById('speed').textContent = `${s}×`; }
   cycleSpeed(d = 0) { const i = SPEEDS.indexOf(this.speed); this.setSpeed(SPEEDS[d ? clamp(i + d, 0, 2) : (i + 1) % 3]); }
   cycleQuality() { this.autoQuality = false; this.setQuality((this.quality + 1) % 3); }
-  lookAt(x) { this.follow = false; this.cam.tx = clamp(x, -62, 62); this.cam.tz = 0; }
+  lookAt(x) { this.follow = false; this.cam.tx = clamp(x, -EDGE, EDGE); this.cam.tz = 0; }
   viewWidth() { return this.cam.d * 0.65 * this.camera.aspect; }
 
   setQuality(q) {
@@ -188,7 +215,7 @@ class Game {
       if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); this.zoom(pinch / Math.max(20, d)); pinch = d; return; }
       if (start && pts.size && this.mode === 'play') {
         if (!start.moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 7) { start.moved = true; if (start.slot) this.moving = start.slot; else { this.follow = false; c.classList.add('dragging'); } }
-        if (start.moved && !start.slot) { const k = this.cam.d * 0.65 / c.clientHeight; this.cam.tx = clamp(start.cx - (e.clientX - start.x) * k, -62, 62); this.cam.tz = clamp(start.cz - (e.clientY - start.y) * k * 1.3, -10, 12); this.cam.x = this.cam.tx; this.cam.z = this.cam.tz; }
+        if (start.moved && !start.slot) { const k = this.cam.d * 0.65 / c.clientHeight; this.cam.tx = clamp(start.cx - (e.clientX - start.x) * k, -EDGE, EDGE); this.cam.tz = clamp(start.cz - (e.clientY - start.y) * k * 1.3, -10, 12); this.cam.x = this.cam.tx; this.cam.z = this.cam.tz; }
       }
       this.hover(e);
     });
@@ -241,7 +268,7 @@ class Game {
 
   advance(real) {
     const { sim, view } = this;
-    let rate = this.paused ? 0 : this.speed;
+    let rate = this.paused || this.ui.panelOpen ? 0 : this.speed;
     if (sim.winner >= 0) { this.slow += real; rate = this.slow < 3.2 ? 0.45 : 1; }
     const dt = real * rate;
     this.acc += dt;
@@ -267,9 +294,14 @@ class Game {
 
   announce(events) {
     for (const e of events) {
-      if (e.type === 'fall' && e.kind === 'tower') this.ui.banner(e.team ? 'Enemy watchtower destroyed' : 'Your watchtower has fallen', e.team ? 'You take 250 gold' : 'The enemy takes 250 gold');
+      if (e.type === 'fall' && e.kind !== 'fort') {
+        const name = e.kind === 'tower' ? 'watchtower' : 'bastion', S = this.sim.teams[0].stats;
+        this.ui.banner(e.team ? `Enemy ${name} destroyed` : `Your ${name} has fallen`, e.team ? `You take ${RULES.towerBounty} gold` : `Holding out has earned you ${Math.round(S.absorbed)} gold so far`);
+      } else if (e.type === 'wrath') this.ui.banner(e.team ? 'The enemy fortress strikes back' : 'Your fortress strikes back', e.team ? '' : 'Attackers around it are thrown off');
+      else if (e.type === 'awake') this.ui.banner('The shrine awakens', 'Whoever holds it now burns the enemy fortress');
+      else if (e.type === 'level' && e.team === 0 && e.lvl === 2) this.ui.hint(`${UNITS[e.unit].name} is ready to choose a path`, 4);
       else if (e.type === 'win') { this.pick(null); this.select(null); this.sound.play(e.team === 0 ? 'win' : 'lose'); this.cam.tx = e.team === 0 ? MAP.fortX : -MAP.fortX; this.cam.tz = 2; this.cam.td = 36; this.follow = false; this.placing = null; } else if (e.type === 'mid') this.ui.hint(e.team === 0 ? 'You hold the shrine: +2 gold per second' : 'The enemy holds the shrine', 2.6);
-      else if (e.type === 'upgrade' && e.team === 1 && e.kind === 'tier') this.ui.banner(`Enemy reaches Tier ${e.level}`, '');
+      else if (e.type === 'upgrade' && e.team === 1 && e.kind === 'tier') this.ui.banner(`Enemy reaches Tier ${e.level}`, e.doctrine ? `They follow the ${DOCTRINES[this.sim.teams[1].faction][e.doctrine].name}` : '');
       else if (e.type === 'wave' && e.wave % 5 === 0) this.ui.banner(`Wave ${e.wave}`);
     }
   }
@@ -279,14 +311,14 @@ class Game {
     let a = -1e9, b = 1e9;
     for (const u of this.sim.units) if (!u.def.fly) { if (u.team === 0) a = Math.max(a, u.x); else b = Math.min(b, u.x); }
     if (a < -1e8 && b > 1e8) return 0;
-    return clamp(a < -1e8 ? b : b > 1e8 ? a : (a + b) / 2, -50, 50);
+    return clamp(a < -1e8 ? b : b > 1e8 ? a : (a + b) / 2, -MAP.fortX - 4, MAP.fortX + 4);
   }
 
   moveCamera(dt) {
     const c = this.cam, h = this.held;
     if (this.mode === 'menu') { c.tx = this.frontLine() - 7; c.td = 25 + Math.sin(this.view.time * 0.13) * 4; } else if (this.follow) { c.tx = this.frontLine(); c.tz = 0; }
     const pan = dt * c.d * 0.8;
-    if (h.ArrowLeft || h.ArrowRight || h.ArrowUp || h.ArrowDown) { this.follow = false; c.tx = clamp(c.tx + ((h.ArrowRight || 0) - (h.ArrowLeft || 0)) * pan, -62, 62); c.tz = clamp(c.tz + ((h.ArrowDown || 0) - (h.ArrowUp || 0)) * pan, -10, 12); }
+    if (h.ArrowLeft || h.ArrowRight || h.ArrowUp || h.ArrowDown) { this.follow = false; c.tx = clamp(c.tx + ((h.ArrowRight || 0) - (h.ArrowLeft || 0)) * pan, -EDGE, EDGE); c.tz = clamp(c.tz + ((h.ArrowDown || 0) - (h.ArrowUp || 0)) * pan, -10, 12); }
     c.x = damp(c.x, c.tx, this.mode === 'menu' ? 0.8 : 7, dt); c.z = damp(c.z, c.tz, 7, dt); c.d = damp(c.d, c.td, 6, dt);
     const portrait = this.camera.aspect < 1 ? 1.5 : 1, d = c.d * portrait, pitch = 0.62 + clamp((c.d - 13) / 49, 0, 1) * 0.36, yaw = this.mode === 'menu' ? Math.sin(this.view.time * 0.07) * 0.22 : 0;
     const s = this.view.fx.shake ** 2 * 1.3 * (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1), j = () => (Math.random() - 0.5) * s;

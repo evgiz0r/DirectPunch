@@ -131,9 +131,9 @@ export class View {
     this.crowd.draw(u.type, M, st, this.colors[u.team], [v.flash * 0.2, (1 - born) * 0.9, v.frenzy, v.frost], TIP);
     v.y = y;
     // Weapon arcs
-    if (atk > 0.3 && v.slashed !== u.atkN && T.kind !== 'machine' && u.def.range < 2) {
+    if (atk > 0.3 && v.slashed !== u.atkN && T.kind !== 'machine' && u.def.range < 2 && T.style !== 'pike' && T.style !== 'carry') {
       v.slashed = u.atkN;
-      const big = u.def.splash ? 2.4 : T.kind === 'mounted' ? 1.8 : 1.35 * T.scale;
+      const big = u.def.splash || u.m.splash ? 2.4 : T.kind === 'mounted' ? 1.8 : 1.35 * T.scale;
       if (T.style !== 'lance') this.fx.flat('slash', x + Math.sin(yaw) * 0.5, y + 1.15 * T.scale, z + Math.cos(yaw) * 0.5, big, u.hero ? (u.team === 0 ? 0xffe9b0 : 0xffb08a) : 0xffffff, 0.24, { alpha: u.hero ? 1.6 : 0.7, euler: u.atkN & 1 ? [0, yaw + Math.PI / 2, -0.6] : [-Math.PI / 2 + 0.25, 0, yaw - Math.PI / 2] });
     }
     if (u.cast && dt > 0) {
@@ -206,7 +206,7 @@ export class View {
       }
       if (s.dead) continue;
       const f = s.hp / s.maxHp, big = s.kind === 'fort';
-      if (f < 0.995) this.addBar(s.x, big ? 15.4 : 9.2, s.z, big ? 7 : 3.6, f, this.colors[s.team]);
+      if (f < 0.995) this.addBar(s.x, big ? 15.4 : s.kind === 'inner' ? 11.4 : 9.2, s.z, big ? 7 : 3.6, f, this.colors[s.team]);
       if (f < 0.7 && Math.random() < dt * (1 - f) * 26) {
         const a = v.smoke = (v.smoke + 2.4) % 6.28, r = big ? 2.4 : 1.1, h = big ? rand(2, 7) : rand(2, 4.6);
         this.fx.p(s.x + Math.cos(a) * r, h, s.z + Math.sin(a) * r, 0.5, rand(1.5, 3), 0, f < 0.4 && Math.random() < 0.65 ? 0xff7a2a : 0x3a3436, rand(1, 2), rand(0.7, 1.6), f < 0.4 && Math.random() < 0.65 ? { bright: 1.7 } : { shape: 2, solid: 1, alpha: 0.5, end: 2 });
@@ -218,6 +218,7 @@ export class View {
     if (!dt) return;
     const { fx } = this;
     for (const z of sim.zones) {
+      if (z.kind === 'bombard') continue;
       const n = Math.max(1, Math.round(z.r * z.r * dt * 5 * fx.density));
       for (let i = 0; i < n; i++) {
         const a = rand(6.28), r = Math.sqrt(Math.random()) * z.r, x = z.x + Math.cos(a) * r, q = z.z + Math.sin(a) * r;
@@ -234,7 +235,7 @@ export class View {
     const { fx } = this;
     for (const t of this.terrain.torches) if (Math.random() < dt * 11 * fx.density) fx.p(t.x + rand(-0.1, 0.1), t.y, t.z + rand(-0.1, 0.1), rand(-0.2, 0.2), rand(1.2, 2.2), 0, Math.random() < 0.5 ? 0xff8a2a : 0xffc25a, rand(0.35, 0.7), rand(0.3, 0.6), { bright: 1.4 });
     if (Math.random() < dt * 9 * fx.density) {
-      const x = rand(-60, 60), f = this.factions[x > 0 ? 1 : 0];
+      const x = rand(-MAP.halfLen, MAP.halfLen), f = this.factions[x > 0 ? 1 : 0];
       if (f === 'ember') fx.p(x, rand(0, 2), rand(-14, 14), rand(-0.4, 0.4), rand(0.6, 1.4), 0, 0xff8a3c, rand(0.1, 0.22), rand(2.5, 5), { bright: 2, drag: 0 });
       else fx.p(x, rand(0.5, 4), rand(-14, 14), rand(0.3, 0.9), rand(-0.1, 0.3), 0, 0xfff2c0, rand(0.1, 0.2), rand(3, 6), { bright: 1, drag: 0 });
     }
@@ -257,7 +258,7 @@ export class View {
       }
       case 'swing': break;
       case 'shoot':
-        s(({ bolt: 'bow', arrow: 'bow', javelin: 'throw', spear: 'heavybow', hammer: 'throw', fire: 'fire', orb: 'orb' })[e.kind] || 'magic', e.x);
+        s(({ bolt: 'bow', arrow: 'bow', javelin: 'throw', spear: 'heavybow', hammer: 'throw', axe: 'throw', feather: 'bow', shell: 'fire', fire: 'fire', orb: 'orb' })[e.kind] || 'magic', e.x);
         if (e.kind === 'fire') fx.burst(e.x, e.y, e.z, 6, [0xff7a2a, 0xffc04a], { speed: 2, size: 0.7, life: 0.3, bright: 1.6 });
         break;
       case 'impact': this.impact(e); break;
@@ -273,6 +274,32 @@ export class View {
         fx.flat('shock', e.x, 0.25, e.z, e.r * 1.5, 0xffd0a0, 0.45); fx.flat('crack', e.x, 0.17, e.z, e.r * 0.9, 0xff8a3a, 2.2, { alpha: 0.8 });
         fx.ringDust(e.x, e.z, e.r, 12, 0xa8937a); fx.shake = Math.max(fx.shake, 0.12); s('slam', e.x);
         break;
+      case 'sweep': fx.flat('slash', e.x, 1.2, e.z, e.r * 1.3, 0xffe0c0, 0.28, { alpha: 0.9, euler: [-Math.PI / 2, 0, rand(6.28)] }); break;
+      case 'explode':
+        fx.burst(e.x, 0.7, e.z, 26, [0xff7a2a, 0xffc85a, 0xff4a1a], { speed: 7, up: 4, size: 0.9, life: 0.55, bright: 1.5, drag: 1.6 }); fx.burst(e.x, 0.8, e.z, 7, 0x4a4244, { shape: 2, solid: 1, speed: 3, up: 3, size: 1.6, life: 1.1, end: 2, alpha: 0.5, drag: 1.5 });
+        fx.flat('shock', e.x, 0.3, e.z, e.r * 1.4, 0xff9a4a, 0.45); fx.flat('crack', e.x, 0.17, e.z, e.r * 0.8, 0xff6a1a, 3, { alpha: 0.7 }); fx.ringDust(e.x, e.z, e.r * 0.7, 8, 0x9a8a78); fx.shake = Math.max(fx.shake, 0.18); s('burn', e.x); s('slam', e.x);
+        break;
+      case 'shell': fx.shell(e.x, e.z, e.delay); break;
+      case 'summon': {
+        const c = e.holy ? 0xffe28a : SUMMONC[e.unit] || 0x7dff9a;
+        fx.flat('rune', e.x, 0.26, e.z, 1.3, c, 0.9, { alpha: 0.9 }); fx.pillar(e.x, e.z, 0.6, 4.5, c, 0.7, 0.45); fx.burst(e.x, 0.3, e.z, 8, c, { speed: 1.6, up: 3, size: 0.35, life: 0.7, bright: 1.4 }); s('magic', e.x);
+        break;
+      }
+      case 'revive': fx.flat('shock', e.x, 0.35, e.z, e.r, 0xffe28a, 1.1, { alpha: 1.3 }); fx.pillar(e.x, e.z, 2.6, 22, 0xffe28a, 1.6, 0.7); s('holy', e.x); break;
+      case 'harvest':
+        fx.flat('rune', e.x, 0.3, e.z, e.r, 0xff4a6a, 1.2, { alpha: 1.2 }); fx.flat('shock', e.x, 0.35, e.z, e.r * 1.2, 0xff4a6a, 0.7);
+        for (const p of e.pts) { fx.beam({ x: p.x, y: 1, z: p.z }, { x: e.tx, y: 1.6, z: e.tz }, 0xff5a7a, 0.7); fx.burst(p.x, 1, p.z, 5, 0xff4a6a, { speed: 2, up: 2, size: 0.4, life: 0.6, bright: 1.3 }); }
+        s('magic', e.x); s('boom', e.x);
+        break;
+      case 'stampede': { const p = sim.projectiles[sim.projectiles.length - 1]; if (p?.kind === 'stampede') fx.stampede(p); fx.shake = Math.max(fx.shake, 0.3); s('roar', e.x); break; }
+      case 'absorb': if (e.team === this.playerTeam) this.text(e.x + rand(-1, 1), e.kind === 'fort' ? 9 : 7, e.z + 1.5, `+${e.gold}`, 'gold'); break;
+      case 'wrath': {
+        const f = dirOf(e.team), c = this.colors[e.team];
+        fx.flat('rune', e.x, 0.35, e.z, 6, c, 1.2, { alpha: 1.3 }); fx.pillar(e.x, e.z, 3.5, 24, c, 1.4, 0.8); s('charge', e.x);
+        this.later(0.5, () => { fx.flat('shock', e.x, 0.5, e.z, e.r * 1.15, c, 0.9, { alpha: 1.5 }); fx.flat('crack', e.x + f * 7, 0.18, e.z, 7, 0xff7a2a, 5); fx.ringDust(e.x, e.z, 9, 46, 0xa8937a, { end: 2.2 }); fx.burst(e.x + f * 6, 0.6, e.z, 50, [c, 0xffe0b0], { speed: 13, up: 5, size: 0.6, life: 0.9, grav: 6, bright: 1.4, spread: 2 }); fx.shake = 0.7; s('boom', e.x); });
+        break;
+      }
+      case 'path': { const v = e.id && this.units.get(e.id), f = sim.struct(e.team, 'fort'), x = v ? v.x : f.x, z = v ? v.z : f.z; fx.pillar(x, z, 1.5, 12, CASTC[e.unit], 1.2, 1); fx.flat('rune', x, 0.3, z, 2.6, CASTC[e.unit], 1.2); if (e.team === this.playerTeam) s('tier'); break; }
       case 'charge': fx.flat('shock', e.x, 1.2, e.z, 2, 0xffffff, 0.3, { euler: [0, Math.PI / 2, 0] }); fx.burst(e.x, 1.2, e.z, 14, 0xffe0a0, { shape: 1, speed: 9, size: 0.3, life: 0.35, bright: 2, grav: 8 }); s('slam', e.x); break;
       case 'spin': fx.flat('slash', e.x, 1.3 + rand(-0.4, 0.5), e.z, 3, 0xff9a6a, 0.3, { alpha: 1.6, euler: [-Math.PI / 2 + rand(-0.2, 0.2), rand(-0.2, 0.2), rand(6.28)] }); fx.ringDust(e.x, e.z, 1.6, 4, 0xb09a7a, { alpha: 0.3 }); s('whoosh', e.x); break;
       case 'heal':
@@ -331,7 +358,7 @@ export class View {
       case 'bolt': fx.lightning([{ x: e.x + rand(-1.5, 1.5), y: 10, z: e.z - 1 }, { x: e.x, y: 0.2, z: e.z }], 0x9ab8ff, 0.22, 0.3); fx.flat('shock', e.x, 0.3, e.z, 2.2, 0x9ac8ff, 0.4); fx.flat('crack', e.x, 0.17, e.z, 1.2, 0x7aa8ff, 1.6, { alpha: 0.7 }); fx.burst(e.x, 0.4, e.z, 9, [0xbfe0ff, 0xffffff], { shape: 1, speed: 7, up: 3, size: 0.3, life: 0.35, bright: 2 }); fx.flash(e.x, 4, e.z, 0x9ac0ff, 110, 0.2); fx.shake = Math.max(fx.shake, 0.12); s('thunder', e.x); break;
       case 'zone': {
         const z = e.zone;
-        if (z.kind === 'ice') { fx.flat('frost', z.x, 0.19, z.z, z.r * 1.15, 0x7cc8ff, z.dur + 0.4); s('ice', z.x); } else if (z.kind === 'storm') { fx.flat('cloud', z.x, 9.4, z.z, z.r * 1.35, 0x8aa0d8, z.dur + 0.5); fx.flat('rune', z.x, 0.25, z.z, z.r, 0x7aa8ff, z.dur, { alpha: 0.6 }); } else fx.flat('crack', z.x, 0.18, z.z, z.r * 1.1, 0xff6a1a, z.dur + 1.5);
+        if (z.kind === 'ice') { fx.flat('frost', z.x, 0.19, z.z, z.r * 1.15, 0x7cc8ff, z.dur + 0.4); s('ice', z.x); } else if (z.kind === 'storm') { fx.flat('cloud', z.x, 9.4, z.z, z.r * 1.35, 0x8aa0d8, z.dur + 0.5); fx.flat('rune', z.x, 0.25, z.z, z.r, 0x7aa8ff, z.dur, { alpha: 0.6 }); } else if (z.kind === 'bombard') fx.flat('rune', z.x, 0.25, z.z, z.r, 0xffb04a, z.dur + 0.4, { alpha: 0.6 }); else fx.flat('crack', z.x, 0.18, z.z, z.r * 1.1, 0xff6a1a, z.dur + 1.5);
         break;
       }
       case 'fall': {
@@ -364,6 +391,8 @@ export class View {
       case 'frost': fx.burst(e.x, y, e.z, 10, [0xbfeaff, 0x7cc8ff], { shape: 3, speed: 4, up: 1, size: 0.35, life: 0.45, grav: 8, bright: 1.4, spin: 6 }); break;
       case 'spark': fx.burst(e.x, y, e.z, 10, [0x9ad8ff, 0xffffff], { shape: 1, speed: 6, size: 0.3, life: 0.3, bright: 2 }); break;
       case 'holy': fx.burst(e.x, y, e.z, 7, 0xffe28a, { shape: 4, speed: 3, size: 0.4, life: 0.4, bright: 1.6 }); break;
+      case 'shell': fx.burst(e.x, y, e.z, 14, [0xff9a4a, 0xffd08a], { speed: 5, up: 2, size: 0.6, life: 0.4, bright: 1.5 }); fx.flat('shock', e.x, Math.max(0.25, y - 0.8), e.z, 1.6 + (e.r || 0), 0xffa85a, 0.35); this.sound('slam', e.x); break;
+      case 'hex': fx.burst(e.x, y, e.z, 9, [0x7dff9a, 0xd0ffd8], { speed: 3, up: 1.5, size: 0.4, life: 0.45, bright: 1.3 }); break;
       case 'orb': fx.burst(e.x, y, e.z, 9, [0xffd08a, 0xffffff], { speed: 5, size: 0.5, life: 0.3, bright: 1.7 }); if (e.r) fx.flat('shock', e.x, 0.3, e.z, e.r * 1.2, 0xffd08a, 0.35); break;
       default: fx.burst(e.x, y, e.z, 3, 0xffe8c0, { shape: 1, speed: 4, size: 0.18, life: 0.22, bright: 1.4 }); this.sound('hit', e.x);
     }
@@ -396,4 +425,5 @@ const REST = { mv: 0, phase: 0, run: 0, busy: 0, atk: -1, atkN: 0, cast: -1, ult
 const WHITE = new THREE.Color(0xffffff), RED = new THREE.Color(0xff3a2a), GOLD = new THREE.Color(0xffd86a);
 const FRIEND = new THREE.Color(0x4fd06a), HURT = new THREE.Color(0xf0c040), FOE = new THREE.Color(0xe8503c);
 const HP = (f, mine) => (mine ? (f < 0.4 ? HURT : FRIEND) : FOE);
-const CASTC = { aldric: 0xffd870, ysolde: 0x8fdcff, wren: 0x9ae8c0, gorrak: 0xff5a2a, zulmak: 0x8ab0ff, morga: 0xff8a2a };
+const CASTC = { aldric: 0xffd870, ysolde: 0x8fdcff, wren: 0x9ae8c0, gorrak: 0xff5a2a, zulmak: 0x8ab0ff, morga: 0xff8a2a, brannoc: 0xffb04a, maelis: 0xffe28a, vexa: 0xff5a7a, throk: 0xffa04a };
+const SUMMONC = { skeleton: 0x7dff9a, direwolf: 0xffa04a, turret: 0x8ac8ff };

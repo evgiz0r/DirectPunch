@@ -369,7 +369,7 @@ export class Sim {
       const m = src.m;
       d *= 1 + src.aDmg + (t.b ? m.fortB : (t.def.big ? m.big : 0) + (t.def.fly ? m.airB : 0) + (t.hero ? m.heroB : 0) + (t.def.armorType === 'light' ? m.lightB : 0));
     }
-    if (t.b) d *= 1 + 0.08 * Math.max(0, this.wave - 18); // long games crack open
+    if (t.b) d *= 1 + 0.1 * Math.max(0, this.wave - 20) + 0.2 * Math.max(0, this.wave - 42); // long games crack open
     if (ranged && !t.b) d *= 1 - t.m.block;
     if (t.shield > 0) {
       const a = Math.min(t.shield, d);
@@ -553,7 +553,13 @@ export class Sim {
   stepMid(dt) {
     const n = [0, 0];
     for (const u of this.units) if (!u.dead && Math.abs(u.x) < MAP.midR) n[u.team]++;
-    const m = this.mid;
+    const m = this.mid, late = this.wave - RULES.shrineWave;
+    if (late >= 0 && !this.awake) { this.awake = true; this.emit('awake', {}); }
+    if (late >= 0 && m.owner >= 0) {
+      const f = this.struct(1 - m.owner, 'fort');
+      f.hp -= (12 + 6 * late) * dt;
+      if (f.hp <= 0) { this.kill(f, null, 'hit'); return; }
+    }
     const push = n[0] && !n[1] ? 1 : n[1] && !n[0] ? -1 : 0;
     if (!push) return;
     m.prog = clamp(m.prog + push * dt * 0.4, -1, 1);
@@ -1026,13 +1032,13 @@ export class Sim {
         this.summon(u, 'direwolf', 2 + m.count, P);
         break;
       case 'bombard':
-        this.addZone({ kind: 'bombard', src: u, x: c.x, z: c.z, r: 5, dmg: 78 * P, dur: 5 });
+        this.addZone({ kind: 'bombard', src: u, x: c.x, z: c.z, r: 5, dmg: 62 * P, dur: 5 });
         break;
       case 'mend':
         u.gestT = this.time;
         for (const a of this.wounded(u).slice(0, 5)) {
           this.emit('healbeam', { x: u.x, z: u.z, tx: a.x, tz: a.z, ty: a.y });
-          this.heal(a, 85 * P * (1 + m.healP));
+          this.heal(a, 105 * P * (1 + m.healP));
           if (m.skHaste) { a.hasteT = Math.max(a.hasteT, m.skHaste); a.hastePow = Math.max(a.hasteT > 0 ? a.hastePow || 0 : 0, 1.3); }
         }
         break;
@@ -1070,7 +1076,7 @@ export class Sim {
             for (const e of this.enemies(team, x, z, 1.7, { air: false })) {
               if (seen.has(e)) continue;
               seen.add(e);
-              this.hurt(u, e, 85 * P, 'normal', { kind: 'slam' });
+              this.hurt(u, e, 105 * P, 'normal', { kind: 'slam' });
               this.toss(e, 0.55); this.stun(e, 1.1);
             }
           } });
@@ -1080,7 +1086,7 @@ export class Sim {
       case 'eruption': {
         const { x, z } = u;
         this.emit('eruption', { x, z, r: 6.5 });
-        for (const e of this.splash(u, x, z, 6.5, 230 * P, 'siege', { air: false, kind: 'blast' })) this.toss(e, 1.1, (e.x - x) * 0.7, (e.z - z) * 0.7);
+        for (const e of this.splash(u, x, z, 6.5, 270 * P, 'siege', { air: false, kind: 'blast' })) this.toss(e, 1.1, (e.x - x) * 0.7, (e.z - z) * 0.7);
         this.addZone({ kind: 'fire', src: u, x, z, r: 5.5, dps: 28 * P, dur: 5 });
         break;
       }

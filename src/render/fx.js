@@ -215,6 +215,28 @@ export class Fx {
     }, () => mat.dispose());
   }
 
+  /** Ghostly beasts running down the lane. */
+  stampede(proj) {
+    const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffa04a).multiplyScalar(1.2), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.beastGeo ||= merge([ball(0.7, 1, { y: 1.2, s: [0.8, 0.85, 1.7] }), ball(0.6, 1, { y: 1.5, z: 0.7 }), ball(0.4, 1, { y: 1.35, z: 1.5 }), cone(0.13, 0.7, 5, { x: -0.3, y: 1.8, z: 1.6, rx: 0.8 }), cone(0.13, 0.7, 5, { x: 0.3, y: 1.8, z: 1.6, rx: 0.8 }),
+      [[-0.35, 0.8], [0.35, 0.8], [-0.35, -0.8], [0.35, -0.8]].map(([x, z]) => cyl(0.12, 0.09, 0.9, 5, { x, z, y: 0.45, rx: z > 0 ? -0.4 : 0.4 }))]);
+    const g = new THREE.Group(), herd = [[0, 0], [-1.8, 2.4], [-2.2, -2.2], [-4.2, 1], [-4.6, -3.4], [-5, 3.8]].map(([x, z]) => { const m = new THREE.Mesh(this.beastGeo, mat); m.position.set(z, 0, x); m.userData.p = rand(6); g.add(m); return m; });
+    g.rotation.y = proj.dir * Math.PI / 2;
+    this.add(g, proj.dur + 0.2, (k, it, dt) => {
+      g.position.set(proj.x, 0, proj.z); mat.opacity = 0.42 * Math.min(1, (1 - k) * 5, k * 8 + 0.1);
+      for (const m of herd) { const a = it.t * 13 + m.userData.p; m.position.y = Math.abs(Math.sin(a)) * 0.6; m.rotation.x = Math.cos(a) * 0.2; }
+      if (dt) for (let i = 0; i < 4 * this.density; i++) this.p(proj.x - proj.dir * rand(5), 0.3, proj.z + rand(-4, 4), -proj.dir * rand(2), rand(0.5, 2), 0, i & 1 ? 0xb09a7a : 0xffa85a, i & 1 ? rand(1, 1.8) : 0.4, rand(0.4, 0.8), i & 1 ? { shape: 2, solid: 0.8, alpha: 0.4, end: 1.8 } : { bright: 1.3 });
+    }, () => mat.dispose());
+  }
+
+  /** A shell dropping from high up, landing after `delay`. */
+  shell(x, z, delay) {
+    this.shellGeo ||= merge([ball(0.34, 1, { c: 0x2f2c34, s: [1, 1, 1.4] })]);
+    const m = new THREE.Mesh(this.shellGeo, this.rockMat);
+    this.flat('rune', x, 0.24, z, 1.8, 0xffb04a, delay + 0.1, { alpha: 0.7 });
+    this.add(m, delay, (k, it, dt) => { const q = 1 - k; m.position.set(x - q * 5, 0.4 + q * 17, z + q * 1.5); m.rotation.x = Math.PI / 2; if (dt) this.p(m.position.x, m.position.y, m.position.z, 0, 1, 0, 0x8a8288, 0.7, 0.4, { shape: 2, solid: 0.7, alpha: 0.4, end: 1.6 }); });
+  }
+
   comet(x, z, delay) {
     const m = new THREE.Mesh(merge([ball(1.5, 1, { c: 0x3a2a30, shade: 0.4 })]), new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xff5a1a, emissiveIntensity: 1.6 }));
     this.flat('rune', x, 0.3, z, 5.5, 0xff8a3c, delay + 0.2, { alpha: 1.3 });
@@ -231,6 +253,8 @@ export class Fx {
     const defs = {
       bolt: shaft(0.7, 0x5a3820, 0xe6ecf5, 0x9cc4ff), arrow: shaft(1, 0x8a6a3a, 0xfff0c0, 0xffe08a), javelin: shaft(1.6, 0x7a4f2c, 0xd0d6dc, 0xff8a5a), spear: shaft(2.1, 0x9a7040, 0xf0f4fa, 0xb8d2ff),
       hammer: [box(0.36, 0.36, 0.6, { c: 0xbfd6f2 }), cyl(0.05, 0.05, 0.8, 5, { y: -0.5, c: 0x7a4f2c })], orb: [octa(0.3, { c: 0xffffff })],
+      shell: [ball(0.24, 1, { c: 0x3b3a42 }), octa(0.12, { z: -0.24, c: 0xffa04a })], feather: [plate([[-0.09, -0.3], [0.09, -0.3], [0.05, 0.3], [0, 0.45], [-0.05, 0.3]], 0.02, { rx: Math.PI / 2, c: 0xf0e6d0 })],
+      axe: [cyl(0.04, 0.05, 0.9, 5, { c: 0x7a4f2c }), plate([[0, 0.1], [0.42, 0], [0.46, 0.3], [0.38, 0.56], [0, 0.4]], 0.05, { ry: Math.PI / 2, c: 0xe0c07a }), plate([[0, 0.1], [-0.42, 0], [-0.46, 0.3], [-0.38, 0.56], [0, 0.4]], 0.05, { ry: Math.PI / 2, c: 0xe0c07a })],
     };
     const mat = new THREE.MeshStandardMaterial({ vertexColors: true, emissive: 0xffffff, emissiveIntensity: 0.12, roughness: 0.6 });
     this.missiles = Object.fromEntries(Object.entries(defs).map(([k, g]) => { const m = new THREE.InstancedMesh(merge([g]), mat, 160); m.frustumCulled = false; m.count = 0; this.scene.add(m); return [k, m]; }));
@@ -240,14 +264,14 @@ export class Fx {
     for (const k in this.missiles) this.missiles[k].count = 0;
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), d = new THREE.Vector3(), s = new THREE.Vector3(1, 1, 1), Z = new THREE.Vector3(0, 0, 1);
     for (const p of list) {
-      if (p.kind === 'hawk') continue;
+      if (p.seen) continue;
       const v = (p.view ||= { x: p.sx, y: p.sy, z: p.sz, px: p.sx, py: p.sy, pz: p.sz, k: -1 });
       if (v.k !== p.t) { v.px = v.x; v.py = v.y; v.pz = v.z; v.x = p.x; v.y = p.y; v.z = p.z; v.k = p.t; }
       const x = v.px + (v.x - v.px) * alpha, y = v.py + (v.y - v.py) * alpha, z = v.pz + (v.z - v.pz) * alpha;
       const mesh = this.missiles[p.kind];
       if (mesh && mesh.count < 160 && p.kind !== 'orb') {
         d.set(v.x - v.px, v.y - v.py, v.z - v.pz); if (d.lengthSq() < 1e-6) d.set(p.tx - p.sx, 0, p.tz - p.sz); q.setFromUnitVectors(Z, d.normalize());
-        if (p.kind === 'hammer') q.multiply(new THREE.Quaternion().setFromAxisAngle(d.set(1, 0, 0), p.t * 18));
+        if (p.kind === 'hammer' || p.kind === 'axe') q.multiply(new THREE.Quaternion().setFromAxisAngle(d.set(1, 0, 0), p.t * 18));
         mesh.setMatrixAt(mesh.count++, m.compose(V.set(x, y, z), q, s));
       }
       const T = TRAIL[p.kind];
@@ -277,6 +301,7 @@ export class Fx {
 }
 
 const TRAIL = {
+  shell: { n: 2, c: [0xffa04a, 0x8a8288], s: 0.4, l: 0.25, j: 0.06, b: 1 }, hex: { n: 4, c: [0x7dff9a, 0xd0ffd8, 0x3ac86a], s: 0.48, l: 0.28, j: 0.09, b: 1.3 }, axe: { n: 2, c: [0xffc87a], s: 0.35, l: 0.18, j: 0.1, b: 1 }, feather: { n: 1, c: [0xfff2d8], s: 0.2, l: 0.14, j: 0.03, b: 0.6 },
   bolt: { n: 1, c: [0x9cc4ff], s: 0.2, l: 0.14, j: 0.02, b: 0.7 }, arrow: { n: 3, c: [0xffe08a, 0xffb84a], s: 0.32, l: 0.22, j: 0.04, b: 1.4 }, javelin: { n: 1, c: [0xffa07a], s: 0.22, l: 0.16, j: 0.02, b: 0.7 },
   spear: { n: 2, c: [0xcfe0ff], s: 0.3, l: 0.22, j: 0.05, b: 0.8 }, hammer: { n: 3, c: [0x7cc4ff, 0xffffff], s: 0.4, l: 0.25, j: 0.12, b: 1.2 }, holy: { n: 3, c: [0xffe08a, 0xffffff], s: 0.42, l: 0.22, j: 0.05, b: 1.5 },
   frost: { n: 4, c: [0x8fdcff, 0xffffff, 0x5ab0ff], s: 0.5, l: 0.3, j: 0.08, b: 1.5 }, spark: { n: 4, c: [0x9ad0ff, 0xffffff, 0x8a7aff], s: 0.5, l: 0.2, j: 0.12, b: 1.6 }, fire: { n: 6, c: [0xff7a2a, 0xffc04a, 0xff4a1a], s: 0.85, l: 0.3, j: 0.16, b: 1.6, up: 1 }, orb: { n: 4, c: [0xffd08a, 0xffffff], s: 0.6, l: 0.2, j: 0.05, b: 1.6 },

@@ -14,7 +14,7 @@ const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1, y * 2.1) * 0.3 + noise
 const step = (a, b, x) => { const k = Math.min(1, Math.max(0, (x - a) / (b - a))); return k * k * (3 - 2 * k); };
 
 function heightAt(x, z) {
-  const back = step(12.5, 27, -z), front = step(13, 26, z), side = step(69, 84, Math.abs(x));
+  const back = step(12.5, 27, -z), front = step(13, 26, z), side = step(MAP.halfLen + 3, MAP.halfLen + 18, Math.abs(x));
   const n = fbm(x * 0.07 + 9, z * 0.07 + 4);
   return back * (1.2 + n * 11) - front * (2.5 + n * 7) + side * (3 + n * 9) * (1 - front) + (fbm(x * 0.35, z * 0.35) - 0.5) * 0.22 * (Math.abs(z) > 11 ? 1.6 : 0.5);
 }
@@ -63,7 +63,7 @@ export function buildTerrain(scene, factions, uniforms) {
   const [L, R] = factions.map((f) => Object.fromEntries(Object.entries(PAL[f]).map(([k, v]) => [k, new THREE.Color(v)])));
 
   // Ground
-  const flat = new THREE.PlaneGeometry(230, 100, 190, 84).rotateX(-Math.PI / 2).toNonIndexed();
+  const flat = new THREE.PlaneGeometry(MAP.halfLen * 2 + 98, 100, 212, 84).rotateX(-Math.PI / 2).toNonIndexed();
   const p = flat.attributes.position;
   for (let i = 0; i < p.count; i++) {
     let x = p.getX(i), z = p.getZ(i);
@@ -96,18 +96,18 @@ export function buildTerrain(scene, factions, uniforms) {
   const biome = (x, z) => factions[step(-9, 9, x + (fbm(x * 0.13, z * 0.13) - 0.5) * 16) > 0.5 ? 1 : 0];
   let seed = 3;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 620; i++) {
-    const x = (rnd() - 0.5) * 190, back = rnd() < 0.72, z = back ? -13.5 - rnd() * 30 : 14 + rnd() * 9, dawn = biome(x, z) === 'dawn', q = rnd();
+  for (let i = 0; i < 700; i++) {
+    const x = (rnd() - 0.5) * (MAP.halfLen * 2 + 58), back = rnd() < 0.72, z = back ? -13.5 - rnd() * 30 : 14 + rnd() * 9, dawn = biome(x, z) === 'dawn', q = rnd();
     if (back) put(dawn ? (q < 0.55 ? 'pine' : q < 0.88 ? 'oak' : 'rock') : (q < 0.36 ? 'dead' : q < 0.72 ? 'spire' : 'slag'), x, z, 0.75 + rnd() * 0.75);
     else if (z > 17 || q < 0.4) put(dawn ? (q < 0.7 ? 'rock' : 'oak') : (q < 0.7 ? 'slag' : 'dead'), x, z, 0.45 + rnd() * 0.4);
   }
-  for (let i = 0; i < 1500; i++) {
-    const x = (rnd() - 0.5) * 150, z = (rnd() - 0.5) * 34;
-    if (Math.abs(z) < 7.5 + rnd() * 5 || (Math.abs(x) > 50 && Math.abs(z) < 11)) continue;
+  for (let i = 0; i < 1750; i++) {
+    const x = (rnd() - 0.5) * (MAP.halfLen * 2 + 18), z = (rnd() - 0.5) * 34;
+    if (Math.abs(z) < 7.5 + rnd() * 5 || (Math.abs(x) > G.backX - G.cols * G.cell - 2 && Math.abs(z) < 11)) continue;
     const dawn = biome(x, z) === 'dawn';
     put(dawn ? (rnd() < 0.85 ? 'grass' : 'flower') : (rnd() < 0.9 ? 'thorn' : 'slag'), x, z, dawn || rnd() < 0.9 ? 0.8 + rnd() * 0.7 : 0.25);
   }
-  for (let x = -60; x <= 60; x += 10) for (const z of [-12.4, 12.6]) {
+  for (let x = -70; x <= 70; x += 10) for (const z of [-12.4, 12.6]) {
     if (Math.abs(x) % 20 === 0) { put('torch', x, z, 1.1, 0); torches.push(new THREE.Vector3(x, heightAt(x, z) + 2.4, z)); } else put(biome(x, z) === 'dawn' ? 'fence' : 'stake', x, z, 1.1, z > 0 ? Math.PI : 0);
   }
   for (const [x, z] of [[-9, -14], [9, -15], [-5, -16.5], [6, 14], [-7, 14.5]]) put('crystal', x, z, 1.5);

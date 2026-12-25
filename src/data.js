@@ -24,10 +24,11 @@ export const RULES = {
   armorStep: 2,
   heroCost: 400,
   // Coming back: whoever is being hit earns gold for it, and the fortress fights back.
-  siegeGold: 0.09, // gold for each point of damage your buildings absorb
-  towerBounty: 100,
+  siegeGold: 0.075, // gold for each point of damage your buildings absorb
+  towerBounty: 125,
   wrathAt: [0.65, 0.3], // fortress health at which it lashes out
-  wrathDamage: 520, wrathRange: 17,
+  wrathDamage: 430, wrathRange: 17,
+  shrineWave: 40, // from this wave on, holding the shrine burns the enemy fortress, so no match drags on
   sellBack: 0.75,
   xpFor: (lvl) => 220 + lvl * 160,
   maxHeroLevel: 10,
@@ -147,7 +148,7 @@ export const UNITS = {
   },
   berserker: {
     name: 'Berserker', faction: 'ember', tier: 2, doctrine: 'blood', cost: 240, role: 'Elite fighter',
-    hp: 620, dmg: 40, cd: 0.95, ...melee, speed: 3.9, radius: 0.65, armor: 1, armorType: 'heavy', atk: 'normal', base: { frenzy: 0.4 },
+    hp: 700, dmg: 43, cd: 0.95, ...melee, speed: 3.9, radius: 0.65, armor: 1, armorType: 'heavy', atk: 'normal', base: { frenzy: 0.4 },
     blurb: 'Two axes, no patience. Speeds up when badly hurt.',
   },
   bonecaller: {
@@ -231,7 +232,7 @@ export const UNITS = {
   },
   morga: {
     name: 'Morga', title: 'the Earthbreaker', faction: 'ember', hero: true, role: 'Tank and stunner',
-    hp: 1350, dmg: 56, cd: 1.6, range: 1.0, hitAir: false, speed: 3.1, radius: 0.8, armor: 4, armorType: 'heavy', atk: 'normal',
+    hp: 1500, dmg: 60, cd: 1.6, range: 1.0, hitAir: false, speed: 3.1, radius: 0.8, armor: 4, armorType: 'heavy', atk: 'normal',
     blurb: 'Splits the ground open and sends people flying.',
     skill: { id: 'quake', name: 'Rockspine', cd: 9, text: 'A line of stone spikes bursts forward, stunning.' },
     ult: { id: 'eruption', name: 'Eruption', cd: 44, text: 'The ground explodes around her and keeps burning.' },

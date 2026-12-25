@@ -115,10 +115,10 @@ const bow = (c = WOOD, s = 1, glow = 0) => [
 const Q = { body: 0, neck: 1, head: 2, tail: 3, leg: 4, torso: 12, rhead: 13, armR: 14, foreR: 15, armL: 16, foreL: 17 };
 
 function mounted(o) {
-  const c = o.coat, H0 = o.height ?? 1.12;
-  const up = (l) => [cyl(0.15, 0.1, 0.5, 6, { y: -0.2, c }), l];
-  const low = [cyl(0.085, 0.07, 0.5, 6, { y: -0.22, c }), o.wolf ? tbox(0.19, 0.12, 0.27, 0.8, 0.6, { y: -0.47, z: 0.05, c }) : cyl(0.09, 0.12, 0.13, 6, { y: -0.47, c: 0x2c2624 })];
-  const legs = [[-0.24, 0.55], [0.24, 0.55], [-0.24, -0.55], [0.24, -0.55]].flatMap(([x, z], i) => [
+  const c = o.coat, H0 = o.height ?? 1.12, lw = o.legW ?? 1, R = o.rider ?? {}; // no rider: a loose beast
+  const up = (l) => [cyl(0.15 * lw, 0.1 * lw, 0.5, 6, { y: -0.2, c }), l];
+  const low = [cyl(0.085 * lw, 0.07 * lw, 0.5, 6, { y: -0.22, c }), o.wolf ? tbox(0.19, 0.12, 0.27, 0.8, 0.6, { y: -0.47, z: 0.05, c }) : cyl(0.09 * lw, 0.12 * lw, 0.13, 6, { y: -0.47, c: 0x2c2624 })];
+  const legs = [[-0.24 * lw ** 0.5, 0.55], [0.24 * lw ** 0.5, 0.55], [-0.24 * lw ** 0.5, -0.55], [0.24 * lw ** 0.5, -0.55]].flatMap(([x, z], i) => [
     { p: 0, at: [x, -0.1, z], geo: up() }, { p: Q.leg + i * 2, at: [0, -0.45, 0], geo: low.map((p) => ({ ...p, pos: p.pos.slice() })) }]);
   const joints = [
     { p: -1, at: [0, H0, 0], geo: o.body },
@@ -126,12 +126,12 @@ function mounted(o) {
     { p: 1, at: o.headAt, geo: o.head },
     { p: 0, at: [0, 0.12, -0.8], geo: o.tail },
     ...legs,
-    { p: 0, at: [0, 0.42, -0.08], geo: o.rider.torso },
-    { p: 12, at: [0, 0.68, 0.02], geo: o.rider.head },
-    { p: 12, at: [-0.4, 0.55, 0], geo: o.rider.arm },
-    { p: 14, at: [0, -0.32, 0], geo: o.rider.right },
-    { p: 12, at: [0.4, 0.55, 0], geo: o.rider.arm2 ?? o.rider.arm.flat(9).filter(Boolean).map((p) => ({ ...p, pos: p.pos.slice() })) },
-    { p: 16, at: [0, -0.32, 0], geo: o.rider.left },
+    { p: 0, at: [0, o.seat ?? 0.42, -0.08], geo: R.torso },
+    { p: 12, at: [0, 0.68, 0.02], geo: R.head },
+    { p: 12, at: [-0.4, 0.55, 0], geo: R.arm },
+    { p: 14, at: [0, -0.32, 0], geo: R.right },
+    { p: 12, at: [0.4, 0.55, 0], geo: R.arm2 ?? R.arm?.flat(9).filter(Boolean).map((p) => ({ ...p, pos: p.pos.slice() })) },
+    { p: 16, at: [0, -0.32, 0], geo: R.left },
   ];
   return { kind: 'mounted', style: o.style, wolf: o.wolf, scale: o.scale ?? 1, height: (o.scale ?? 1) * 2.7, joints: finish(joints) };
 }
@@ -163,7 +163,7 @@ const panel = (k, pts, thick, o) => plate(pts.map(([x, z]) => [x * k, z]), thick
 
 // ------------------------------------------------------------ buildings (each joint is a chunk that can break off)
 
-function tower(ember) {
+function tower(ember, inner = false) {
   const st = ember ? 0x5b4a47 : 0xb9b4a8, st2 = ember ? 0x453635 : 0x97938b, roof = T;
   const j = [
     { geo: [cyl(1.6, 1.95, 1.2, 8, { y: 0.6, c: st2 }), cyl(1.7, 1.7, 0.2, 8, { y: 1.25, c: st })] },
@@ -173,7 +173,9 @@ function tower(ember) {
     { at: [0, 5.1, 0], geo: ember ? [0, 1, 2, 3].map((i) => [cyl(0.1, 0.14, 1.7, 5, { x: Math.sin(i * 1.57 + 0.78) * 0.95, z: Math.cos(i * 1.57 + 0.78) * 0.95, y: 0.8, rx: -Math.cos(i * 1.57 + 0.78) * 0.3, rz: Math.sin(i * 1.57 + 0.78) * 0.3, c: BONE })]) : [[0, 1, 2, 3].map((i) => cyl(0.09, 0.09, 1.5, 5, { x: Math.sin(i * 1.57 + 0.78) * 1.05, z: Math.cos(i * 1.57 + 0.78) * 1.05, y: 0.75, c: WOOD })), cone(1.7, 1.5, 8, { y: 2.2, c: roof, t: 0.95 }), ball(0.16, 0, { y: 3.02, c: GOLD })] },
     { at: [0, 6.1, 0], geo: [octa(0.42, { c: ember ? 0xff7a3c : 0x7cc4ff, g: 2.4, s: [0.8, 1.3, 0.8] })], spin: true },
   ];
-  return { kind: 'building', scale: 1, height: 8.6, joints: finish(j.map((q) => ({ p: -1, at: q.at ?? [0, 0, 0], geo: q.geo }))), spin: [5], flag: [] };
+  // The inner bastion is the same tower grown up: taller, with buttresses and lit braziers.
+  if (inner) j[0].geo.push([0, 1, 2, 3].map((i) => { const x = Math.sin(i * 1.57 + 0.785) * 1.85, z = Math.cos(i * 1.57 + 0.785) * 1.85; return [tbox(0.75, 3, 0.75, 0.6, 0.6, { x, z, y: 1.5, c: st }), cyl(0.36, 0.22, 0.24, 6, { x, z, y: 3.1, c: IRON }), octa(0.22, { x, z, y: 3.4, c: ember ? 0xff7a3c : 0xffd27a, g: 2.2 }), box(0.3, 1.1, 0.05, { x: x * 1.16, z: z * 1.16, ry: i * 1.57 + 0.785, y: 1.7, c: T, t: 0.95 })]; }));
+  return { kind: 'building', scale: inner ? 1.22 : 1, height: inner ? 10.5 : 8.6, joints: finish(j.map((q) => ({ p: -1, at: q.at ?? [0, 0, 0], geo: q.geo }))), spin: [5], flag: [] };
 }
 
 function fort(ember) {
@@ -301,6 +303,98 @@ export const MODELS = {
       legs: [[-1, 1].map((k) => [cyl(0.12, 0.08, 0.42, 5, { x: k * 0.24, y: -0.14, z: -0.42, rx: 0.8, c }), cone(0.09, 0.2, 4, { x: k * 0.24, y: -0.32, z: -0.62, rx: 2.4, c: BONE })])] });
   },
 
+  pikeman: () => biped({
+    style: 'pike', armor: 0x8e98a6, sleeve: 0xc8bfa8, legs: 0x5a5148, padTeam: true, scale: 0.98,
+    head: [face(SKIN), cyl(0.21, 0.23, 0.16, 8, { y: 0.31, c: STEEL }), cyl(0.38, 0.4, 0.04, 10, { y: 0.25, c: STEEL }), ball(0.2, 1, { y: 0.38, c: STEEL, s: [1, 0.6, 1] })],
+    right: [cyl(0.032, 0.032, 2.9, 6, { y: H, z: 0.6, rx: Math.PI / 2, c: WOOD }), plate([[-0.08, 0], [0.08, 0], [0.05, 0.3], [0, 0.5], [-0.05, 0.3]], 0.04, { y: H, z: 2.0, rx: Math.PI / 2, ry: Math.PI / 2, c: 0xe6ecf5 }), box(0.03, 0.34, 0.42, { y: H - 0.16, z: 1.62, c: T, t: 1 })] }),
+  templar: () => biped({
+    style: 'smash', armor: 0xd5dbe4, sleeve: 0xd5dbe4, legs: 0x7c828e, boots: 0x9aa2b0, bulk: 1.3, width: 1.05, padTeam: true, cape: 0.95, scale: 1.16, gloves: STEEL, bracer: GOLD,
+    head: [cyl(0.21, 0.23, 0.42, 8, { y: 0.2, c: 0xe4e9f0 }), cyl(0.15, 0.21, 0.08, 8, { y: 0.45, c: 0xe4e9f0 }), box(0.3, 0.04, 0.05, { y: 0.24, z: 0.2, c: 0x1c1a22 }), box(0.05, 0.36, 0.05, { y: 0.18, z: 0.215, c: GOLD }), [-1, 1].map((k) => plate([[0, 0], [k * 0.34, 0.3], [k * 0.2, 0.3], [0, 0.18]], 0.05, { x: k * 0.2, y: 0.3, c: GOLD }))],
+    right: [cyl(0.045, 0.045, 1.5, 6, { y: H, z: 0.35, rx: Math.PI / 2, c: WOOD2 }), box(0.34, 0.66, 0.36, { y: H, z: 1.05, c: 0xc2ccd9 }), box(0.37, 0.12, 0.39, { y: H, z: 1.05, c: GOLD }), octa(0.12, { y: H, z: 1.3, c: 0xffe08a, g: 1.8 })] }),
+  battlemage: () => biped({
+    style: 'staff', armor: 0x4a3f86, sleeve: 0x4a3f86, robe: 0x4a3f86, padTeam: true, cape: 0.75, scale: 0.98,
+    head: [face(SKIN), cyl(0.42, 0.44, 0.04, 9, { y: 0.32, c: 0x3a3170 }), cone(0.26, 0.62, 7, { y: 0.64, z: -0.05, rx: -0.2, c: 0x4a3f86 }), cyl(0.265, 0.27, 0.08, 8, { y: 0.38, c: T, t: 1 }), octa(0.06, { y: 0.4, z: 0.27, c: 0xffd27a, g: 1.6 })],
+    right: staff(0xb79aff, 0x8d7550), left: [ball(0.11, 0, { y: H - 0.16, c: 0xb79aff, g: 2.2 })] }),
+  falcon: () => {
+    const f = 0x8a6a48, f2 = 0xf0e6d0, tip = 0x4d3826;
+    return flyer({
+      style: 'breath', scale: 0.8, headAt: [0, 0.2, 0.22],
+      body: [cyl(0.3, 0.2, 1.3, 8, { rx: Math.PI / 2, c: f }), ball(0.34, 1, { z: 0.5, c: f2 }), box(0.56, 0.34, 0.22, { y: 0.03, z: 0.25, c: T, t: 0.95 }), box(0.58, 0.05, 0.24, { y: 0.2, z: 0.25, c: GOLD })],
+      neck: [cyl(0.2, 0.27, 0.36, 7, { y: 0.08, z: 0.06, rx: 0.8, c: f2 })],
+      head: [ball(0.23, 1, { c: f2 }), tbox(0.3, 0.12, 0.34, 0.8, 0.8, { y: 0.14, z: 0, c: f }), cone(0.09, 0.3, 5, { z: 0.29, y: -0.02, rx: 1.85, c: 0xf0a52e }), [-1, 1].map((k) => box(0.05, 0.06, 0.06, { x: k * 0.17, y: 0.05, z: 0.13, c: 0xffd34d, g: 1.2 }))],
+      tail1: [plate([[-0.16, 0], [0.16, 0], [0.42, -0.95], [0.14, -0.85], [0, -1.02], [-0.14, -0.85], [-0.42, -0.95]], 0.05, { rx: Math.PI / 2, z: 0.15, c: f }), box(0.6, 0.06, 0.1, { z: -0.6, c: T, t: 0.9 })],
+      wing1: (k) => [panel(k, [[0, 0.26], [1.1, 0.4], [1.1, -0.42], [0, -0.45]], 0.07, { c: f }), panel(k, [[0, 0.26], [1.1, 0.4], [1.1, 0.16], [0, 0.04]], 0.12, { c: f2 })],
+      wing2: (k) => [panel(k, [[0, 0.4], [0.8, 0.2], [1.9, -0.6], [1.35, -0.5], [1.3, -0.85], [0.85, -0.6], [0.7, -0.85], [0.35, -0.5], [0, -0.42]], 0.05, { c: tip }), panel(k, [[0, 0.4], [0.8, 0.2], [1.9, -0.6], [0.7, -0.1], [0, 0.1]], 0.08, { c: f2 })],
+      legs: [[-1, 1].map((k) => [cyl(0.05, 0.04, 0.32, 5, { x: k * 0.14, y: -0.14, z: 0.1, rx: 0.4, c: 0xf0a52e }), cone(0.07, 0.16, 4, { x: k * 0.14, y: -0.32, z: 0.05, rx: Math.PI, c: 0x2c2624 })])] });
+  },
+
+  sapper: () => biped({
+    style: 'carry', skin: 0x7fb04a, bulk: 0.86, width: 0.9, bareArms: true, bareChest: true, legs: 0x5a4634, boots: LEATHER, pads: false, scale: 0.8,
+    head: [ball(0.24, 1, { y: 0.17, c: 0x7fb04a, s: [1.1, 0.9, 1] }), [-1, 1].map((k) => [cone(0.09, 0.5, 4, { x: k * 0.38, y: 0.24, rz: -k * 1.25, c: 0x7fb04a }), cyl(0.085, 0.085, 0.06, 7, { x: k * 0.095, y: 0.22, z: 0.21, rx: Math.PI / 2, c: 0xffc04a, g: 0.9 })]), cone(0.05, 0.22, 5, { y: 0.13, z: 0.3, rx: 1.7, c: 0x6d9a3e }), cyl(0.2, 0.25, 0.14, 7, { y: 0.34, c: T, t: 0.9 })],
+    torso: [cyl(0.36, 0.36, 0.86, 9, { y: 1.42, z: 0.1, rz: Math.PI / 2, c: 0x7a3a24 }), [-0.3, 0.3].map((x) => cyl(0.38, 0.38, 0.09, 9, { x, y: 1.42, z: 0.1, rz: Math.PI / 2, c: IRON })), cyl(0.03, 0.03, 0.3, 4, { y: 1.86, z: 0.1, rx: 0.4, c: BONE }), octa(0.1, { y: 2.02, z: 0.17, c: 0xffb04a, g: 2.6 }), box(0.3, 0.3, 0.04, { y: 1.42, z: 0.47, c: 0x1c1a22 }), ball(0.09, 0, { y: 1.45, z: 0.49, c: BONE })] }),
+  berserker: () => biped({
+    style: 'axe', skin: 0xa4513f, bulk: 1.24, width: 1.1, bareArms: true, bareChest: true, legs: 0x3d3440, boots: FUR, padShape: 'spike', armor: IRON, bracer: 0x7a1f1f, scale: 1.12,
+    head: orcHead(0xa4513f, [[-2, -1, 0, 1, 2].map((i) => cone(0.05, 0.5, 4, { x: i * 0.02, y: 0.48 - Math.abs(i) * 0.03, z: -i * 0.09, rx: i * 0.25, c: T, t: 1 })), box(0.3, 0.05, 0.02, { y: 0.1, z: 0.235, c: 0xe8e2d8 })]),
+    right: axe(0.72, 1.25, true, 0xc9ced6), left: axe(0.72, 1.25, true, 0xc9ced6), torso: [box(0.1, 0.5, 0.03, { x: 0.12, y: 0.36, z: 0.215, rz: 0.4, c: 0xe8e2d8 }), box(0.1, 0.5, 0.03, { x: -0.16, y: 0.36, z: 0.215, rz: 0.4, c: 0xe8e2d8 })] }),
+  bonecaller: () => biped({
+    style: 'staff', skin: 0x8f9c86, bulk: 0.92, armor: 0x2f3a34, sleeve: 0x2f3a34, robe: 0x2f3a34, padShape: 'spike', cape: 0.8, scale: 0.98,
+    head: [ball(0.23, 1, { y: 0.2, c: BONE, s: [0.95, 1, 1] }), tbox(0.2, 0.14, 0.2, 1.1, 1.1, { y: 0.02, z: 0.08, c: BONE }), [-1, 1].map((k) => box(0.075, 0.07, 0.04, { x: k * 0.08, y: 0.2, z: 0.2, c: 0x7dff9a, g: 2.2 })), cone(0.33, 0.55, 7, { y: 0.36, z: -0.1, rx: -0.35, c: T, t: 0.9 })],
+    right: [staff(0x7dff9a, BONE, BONE), ball(0.14, 0, { y: H, z: 1.0, c: BONE })], left: [], torso: [0, 1, 2].map((i) => box(0.36 - i * 0.05, 0.04, 0.05, { y: 0.5 - i * 0.12, z: 0.21, c: BONE })) }),
+  rhino: () => {
+    const c = 0x7b7470, c2 = 0x5c5654;
+    return mounted({
+      style: 'ram', coat: c, legW: 1.75, scale: 1.42, height: 1.06, seat: 0.62, headAt: [0, -0.02, 0.42], neckY: 0.05,
+      body: [cyl(0.55, 0.52, 1.5, 9, { rx: Math.PI / 2, c }), ball(0.62, 1, { z: 0.55, y: 0.08, c }), ball(0.56, 1, { z: -0.65, c }), [0, 1, 2].map((i) => tbox(1.22, 0.62, 0.36, 0.75, 1, { y: 0.32, z: 0.55 - i * 0.48, c: i % 2 ? c2 : IRON })), box(1.18, 0.5, 0.5, { y: -0.02, z: -0.1, c: T, t: 0.95 }), [0, 1, 2].map((i) => cone(0.1, 0.36, 5, { y: 0.72, z: 0.55 - i * 0.55, rx: -0.4, c: BONE }))],
+      neck: [cyl(0.34, 0.5, 0.6, 8, { z: 0.16, rx: Math.PI / 2, c })],
+      head: [tbox(0.5, 0.8, 0.46, 0.7, 0.75, { z: 0.26, y: -0.06, rx: 1.75, c }), tbox(0.54, 0.4, 0.2, 0.8, 0.9, { z: 0.2, y: 0.18, rx: 1.75, c: IRON }), cone(0.14, 0.75, 6, { z: 0.66, y: 0.28, rx: 0.5, c: BONE }), cone(0.1, 0.36, 6, { z: 0.36, y: 0.34, rx: 0.2, c: BONE }), [-1, 1].map((k) => [cone(0.08, 0.24, 4, { x: k * 0.24, y: 0.26, z: -0.05, c }), box(0.05, 0.05, 0.06, { x: k * 0.23, y: 0.06, z: 0.24, c: 0xff7a2a, g: 1.8 })])],
+      tail: [cyl(0.05, 0.03, 0.6, 5, { y: -0.2, z: -0.08, rx: 0.3, c: c2 })],
+      rider: {
+        torso: [tbox(0.46, 0.55, 0.34, 1.35, 1.1, { y: 0.28, c: GREEN }), box(0.56, 0.12, 0.4, { y: 0.5, c: FUR }), cyl(0.3, 0.24, 0.4, 8, { y: 0.12, z: 0.5, c: 0x7a3a24 }), cyl(0.31, 0.31, 0.05, 8, { y: 0.34, z: 0.5, c: CLOTH })],
+        head: orcHead(GREEN, [horns(0.9), box(0.42, 0.09, 0.4, { y: 0.28, c: T, t: 1 })]),
+        arm: [cyl(0.12, 0.11, 0.36, 6, { y: -0.16, c: GREEN }), ball(0.18, 0, { c: IRON })],
+        right: [foreArm(GREEN2, GREEN), cyl(0.03, 0.03, 0.5, 5, { y: H, z: 0.2, rx: Math.PI / 2, c: WOOD }), ball(0.09, 0, { y: H, z: 0.46, c: BONE })], left: [foreArm(GREEN2, GREEN)] } });
+  },
+
+  skeleton: () => biped({
+    style: 'sword', skin: BONE, bulk: 0.62, width: 1.35, bareArms: true, armor: 0x5a5148, legs: BONE, boots: BONE, gloves: BONE, pads: false, bareChest: true, belt: 0x3a322c, scale: 0.92,
+    head: [ball(0.22, 1, { y: 0.2, c: BONE, s: [0.95, 1, 1] }), tbox(0.2, 0.13, 0.18, 1.1, 1.1, { y: 0.02, z: 0.08, c: BONE }), [-1, 1].map((k) => box(0.075, 0.07, 0.04, { x: k * 0.08, y: 0.2, z: 0.19, c: 0x7dff9a, g: 2.4 }))],
+    torso: [0, 1, 2, 3].map((i) => box(0.5 - i * 0.05, 0.05, 0.3, { y: 0.52 - i * 0.12, z: 0.02, c: i % 2 ? 0xcfc4a4 : BONE })), right: sword(0.8, 0.1, 0x9aa08e), left: [cyl(0.26, 0.26, 0.05, 8, { y: H - 0.1, c: T, t: 0.8 })] }),
+  direwolf: () => {
+    const c = 0x3d3a48, c2 = 0x6d6880;
+    return mounted({
+      style: 'wolf', wolf: true, coat: c, scale: 0.94, height: 0.96, headAt: [0, 0.2, 0.42], neckY: 0.2,
+      body: [cyl(0.33, 0.24, 1.4, 8, { rx: Math.PI / 2, c }), ball(0.46, 1, { z: 0.58, y: 0.06, c }), ball(0.3, 1, { z: -0.66, c }), [0, 1, 2, 3, 4, 5].map((i) => cone(0.13, 0.42, 4, { y: 0.4 - i * 0.015, z: 0.8 - i * 0.24, rx: -0.8, c: c2 })), torus(0.4, 0.05, { z: 0.72, y: 0.1, rx: 0.4, c: T, t: 1 })],
+      neck: [cyl(0.24, 0.37, 0.6, 7, { y: 0.1, z: 0.18, rx: 1.0, c }), [0, 1].map((i) => cone(0.15, 0.4, 4, { y: 0.36, z: 0.2 - i * 0.2, rx: -0.6, c: c2 }))],
+      head: [ball(0.26, 1, { c }), tbox(0.24, 0.42, 0.2, 0.7, 0.75, { z: 0.27, y: -0.03, rx: 1.6, c }), box(0.07, 0.06, 0.06, { z: 0.5, y: 0.03, c: 0x1a171c }), tbox(0.18, 0.34, 0.08, 0.7, 0.8, { z: 0.25, y: -0.17, rx: 1.85, c: c2 }), [-1, 1].map((k) => [cone(0.09, 0.3, 4, { x: k * 0.16, y: 0.28, z: -0.05, c }), box(0.06, 0.05, 0.04, { x: k * 0.14, y: 0.09, z: 0.22, c: 0xff5a3d, g: 2.2 }), cone(0.03, 0.14, 4, { x: k * 0.07, y: -0.13, z: 0.42, rx: Math.PI, c: BONE })])],
+      tail: [tbox(0.22, 0.8, 0.22, 0.6, 0.6, { y: -0.12, z: -0.32, rx: 1.1, c })] });
+  },
+  turret: () => ({ kind: 'machine', style: 'turret', scale: 0.95, height: 1.9, joints: finish([
+    { p: -1, at: [0, 0.55, 0], geo: [[0, 1, 2].map((i) => cyl(0.05, 0.08, 0.95, 5, { x: Math.sin(i * 2.094) * 0.36, z: Math.cos(i * 2.094) * 0.36, y: -0.15, rx: -Math.cos(i * 2.094) * 0.7, rz: Math.sin(i * 2.094) * 0.7, c: WOOD })), cyl(0.2, 0.26, 0.4, 8, { y: 0.15, c: IRON }), cyl(0.3, 0.3, 0.07, 8, { y: 0.34, c: GOLD })] },
+    { p: 0, at: [0, 0, 0], geo: null }, { p: 0, at: [0, 0, 0], geo: null },
+    { p: 0, at: [0, 0.55, 0], geo: [box(0.46, 0.42, 0.8, { c: STEEL }), box(0.5, 0.3, 0.3, { y: 0.02, z: -0.1, c: T, t: 0.95 }), cyl(0.1, 0.12, 0.8, 7, { z: 0.65, rx: Math.PI / 2, c: IRON }), cyl(0.14, 0.14, 0.1, 7, { z: 1.0, rx: Math.PI / 2, c: GOLD }), octa(0.13, { y: 0.32, z: -0.1, c: 0x7cc4ff, g: 2.2 })] },
+    { p: 3, at: [-0.25, 0, 0.3], geo: [box(0.45, 0.07, 0.1, { x: -0.2, c: STEEL })] },
+    { p: 3, at: [0.25, 0, 0.3], geo: [box(0.45, 0.07, 0.1, { x: 0.2, c: STEEL })] },
+    { p: 3, at: [0, 0, 0], geo: null },
+  ]) }),
+
+  brannoc: () => biped({
+    style: 'xbow', armor: 0x8a5a34, sleeve: 0x9a4a34, legs: 0x4b4238, boots: IRON, padTeam: true, bulk: 1.38, width: 1.06, scale: 1.12, gloves: IRON, bracer: GOLD,
+    head: [face(SKIN), beard(0xb8481f, 1.35), tbox(0.14, 0.4, 0.1, 0.5, 1, { x: 0.13, y: -0.26, z: 0.2, c: 0xb8481f }), tbox(0.14, 0.4, 0.1, 0.5, 1, { x: -0.13, y: -0.26, z: 0.2, c: 0xb8481f }), cyl(0.21, 0.24, 0.2, 8, { y: 0.32, c: IRON }), ball(0.2, 1, { y: 0.42, c: IRON, s: [1, 0.6, 1] }), torus(0.235, 0.03, { y: 0.27, rx: Math.PI / 2, c: GOLD }), [-1, 1].map((k) => cyl(0.08, 0.08, 0.07, 8, { x: k * 0.1, y: 0.33, z: 0.24, rx: Math.PI / 2, c: 0x9fe0ff, g: 0.8 }))],
+    right: [cyl(0.15, 0.13, 1.1, 8, { y: H - 0.35, c: IRON }), cyl(0.2, 0.2, 0.12, 8, { y: H - 0.88, c: GOLD }), cyl(0.18, 0.18, 0.08, 8, { y: H - 0.3, c: GOLD }), octa(0.1, { y: H + 0.02, z: 0.16, c: 0xff9a4a, g: 2 }), box(0.1, 0.3, 0.12, { y: H + 0.2, c: WOOD })],
+    torso: [cyl(0.24, 0.24, 0.6, 8, { y: 0.36, z: -0.38, c: 0x8d5a2c }), cyl(0.26, 0.26, 0.07, 8, { y: 0.5, z: -0.38, c: IRON }), cyl(0.06, 0.06, 0.5, 6, { x: 0.14, y: 0.8, z: -0.42, c: IRON }), octa(0.09, { x: 0.14, y: 1.08, z: -0.42, c: 0xff9a4a, g: 2 })] }),
+  maelis: () => biped({
+    style: 'staff', armor: 0xf6f0e2, sleeve: 0xf6f0e2, robe: 0xf6f0e2, padTeam: true, bulk: 0.98, cape: 1.05, scale: 1.18, gloves: GOLD, bracer: GOLD,
+    head: [face(0xb98058), ball(0.24, 1, { y: 0.24, z: -0.05, c: 0x3a2620, s: [1.02, 1, 1] }), tbox(0.3, 0.55, 0.12, 1.1, 1.1, { y: -0.06, z: -0.2, c: 0x3a2620 }), torus(0.225, 0.03, { y: 0.29, rx: Math.PI / 2 - 0.15, c: GOLD }), torus(0.4, 0.035, { y: 0.34, z: -0.24, c: 0xffe08a, g: 2 }, Math.PI * 2, 18), [0, 1, 2, 3, 4].map((i) => cone(0.035, 0.2, 4, { x: Math.sin((i - 2) * 0.6) * 0.5, y: 0.34 + Math.cos((i - 2) * 0.6) * 0.5, z: -0.24, rz: -(i - 2) * 0.6, c: 0xffe08a, g: 1.6 }))],
+    right: [staff(0xffe9a0, 0xe8dcc0), torus(0.3, 0.03, { y: H, z: 1.18, ry: Math.PI / 2, c: GOLD, g: 0.6 }, Math.PI * 2, 14)], left: [ball(0.1, 0, { y: H - 0.16, c: 0xffe9a0, g: 2.2 })] }),
+  vexa: () => biped({
+    style: 'staff', skin: 0x9a8fae, bulk: 0.98, armor: 0x5a1a30, sleeve: 0x2d1c2a, robe: 0x5a1a30, padShape: 'spike', cape: 1.0, scale: 1.2, bracer: BONE,
+    head: [face(0x9a8fae), ball(0.24, 1, { y: 0.24, z: -0.06, c: 0x17121c, s: [1.02, 1, 1] }), tbox(0.36, 0.75, 0.13, 1.1, 1.1, { y: -0.14, z: -0.22, c: 0x17121c }), [-1, 1].map((k) => [cone(0.03, 0.12, 5, { x: k * 0.08, y: 0.06, z: 0.2, c: BONE }), box(0.055, 0.04, 0.03, { x: k * 0.075, y: 0.2, z: 0.2, c: 0xff5a7a, g: 2.2 })]), [-2, -1, 0, 1, 2].map((i) => cone(0.045, 0.42 - Math.abs(i) * 0.06, 5, { x: i * 0.11, y: 0.5 - Math.abs(i) * 0.04, z: 0.04, rz: -i * 0.24, c: BONE })), box(0.42, 0.08, 0.36, { y: 0.31, c: 0x3a2a2c })],
+    right: [cyl(0.032, 0.042, 1.75, 6, { y: H, z: 0.15, rx: Math.PI / 2, c: BONE }), ball(0.19, 1, { y: H, z: 1.12, c: BONE }), [-1, 1].map((k) => [box(0.05, 0.07, 0.06, { x: k * 0.08, y: H - 0.03, z: 1.28, c: 0xff5a7a, g: 2.4 }), cone(0.05, 0.34, 5, { x: k * 0.2, y: H + 0.12, z: 1.12, rz: -k * 0.7, c: 0x3a2a2c })])], left: [ball(0.11, 0, { y: H - 0.16, c: 0xff5a7a, g: 2.2 })] }),
+  throk: () => biped({
+    style: 'throw', skin: 0x9a6b3e, bulk: 1.26, width: 1.08, bareArms: true, bareChest: true, legs: 0x4a3a2c, boots: FUR, padShape: 'spike', armor: FUR, bracer: LEATHER, scale: 1.24, cape: 0.85,
+    head: orcHead(0x9a6b3e, [ball(0.29, 1, { y: 0.3, z: -0.05, c: 0x4a4550, s: [1.05, 0.8, 1.1] }), tbox(0.24, 0.34, 0.2, 0.7, 0.75, { y: 0.4, z: 0.24, rx: 1.45, c: 0x4a4550 }), [-1, 1].map((k) => [cone(0.09, 0.28, 4, { x: k * 0.18, y: 0.58, z: -0.08, c: 0x4a4550 }), cone(0.028, 0.13, 4, { x: k * 0.09, y: 0.3, z: 0.36, rx: Math.PI, c: BONE })])]),
+    right: axe(0.6, 1.3, true, 0xd9b46a, 0.25), left: [], torso: [[0, 1, 2, 3, 4].map((i) => cone(0.04, 0.17, 4, { x: -0.24 + i * 0.12, y: 0.42, z: 0.27, rx: Math.PI, c: BONE })), box(0.7, 0.16, 0.46, { y: 0.54, c: 0x4a4550 })] }),
+
   aldric: () => biped({
     style: 'sword', armor: 0xf0dfae, sleeve: 0xf0dfae, legs: 0x8a7a5a, boots: 0xc9a54e, padTeam: true, bulk: 1.12, cape: 1.05, scale: 1.24, gloves: GOLD, bracer: GOLD,
     head: [face(SKIN), beard(0xe0b25a, 0.7), ball(0.235, 1, { y: 0.24, z: -0.03, c: 0xe0b25a, s: [1, 0.95, 1] }), box(0.4, 0.09, 0.4, { y: 0.27, c: GOLD }), [-1, 0, 1].map((i) => cone(0.05, 0.24, 4, { x: i * 0.13, y: 0.42, z: 0.18, c: GOLD, g: 0.3 }))],
@@ -326,5 +420,6 @@ export const MODELS = {
     style: 'smash', skin: 0x8a8f5a, bulk: 1.36, width: 1.05, armor: 0x5f5348, sleeve: 0x5f5348, legs: 0x4a4038, boots: 0x5f5348, padShape: 'spike', bracer: 0x6d5e50, scale: 1.32, cape: 0.7,
     head: orcHead(0x8a8f5a, [horns(1.15, 0x4a4038), tbox(0.42, 0.5, 0.12, 1, 1, { y: 0.02, z: -0.2, c: 0xb1432a }), box(0.42, 0.1, 0.42, { y: 0.3, c: 0x4a4038 })]),
     right: [cyl(0.05, 0.05, 1.5, 6, { y: H, z: 0.35, rx: Math.PI / 2, c: IRON }), tbox(0.5, 0.62, 0.5, 0.85, 0.85, { y: H, z: 1.05, c: 0x5b5148 }), [[-0.15, 0.1], [0.12, -0.12], [0.05, 0.2]].map(([a, b]) => [box(0.52, 0.06, 0.07, { y: H + a, z: 1.05 + b, c: 0xff7a2a, g: 2 }), box(0.07, 0.64, 0.06, { x: a, y: H, z: 1.05 + b, c: 0xff7a2a, g: 2 })])] }),
+  inner_dawn: () => tower(false, true), inner_ember: () => tower(true, true),
   tower_dawn: () => tower(false), tower_ember: () => tower(true), fort_dawn: () => fort(false), fort_ember: () => fort(true),
 };

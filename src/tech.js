@@ -18,13 +18,13 @@ export const PATH_LEVELS = [2, 5, 8];
 // `who` decides which units a doctrine touches.
 export const DOCTRINES = {
   dawn: {
-    shield: { name: 'Order of the Shield', unit: 'templar', icon: 'shield', style: 'Outlast them', text: 'Melee units gain 3 armour.', text3: 'Melee units gain 20% health.', who: (u) => u.range < 3, mods: { armor: 3 }, mods3: { hp: 1.2 } },
-    arcane: { name: 'Arcane College', unit: 'battlemage', icon: 'star', style: 'Win with spells', text: 'Magic units deal 20% more damage and hero skills hit 15% harder.', text3: 'Magic units attack 20% faster and hero skills recharge 15% faster.', who: (u) => u.hero || u.atk === 'magic', mods: { dmg: 1.2, sk: 1.15, ultP: 1.15 }, mods3: { rate: 1.2, skCd: 0.85, ultCd: 0.85 }, heroSkills: true },
-    sky: { name: 'Sky Reach', unit: 'falcon', icon: 'wing', style: 'Own the air', text: 'Flyers cost 15% less and ranged units gain 1 range.', text3: 'Flyers gain 20% health and attack 15% faster.', who: (u) => u.fly || u.range > 3, mods: { range: 1 }, fly: { cost: 0.85 }, fly3: { hp: 1.2, rate: 1.15 } },
+    shield: { name: 'Order of the Shield', unit: 'templar', icon: 'shield', style: 'Outlast them', text: 'Melee units gain 2 armour.', text3: 'Melee units gain 15% health.', who: (u) => u.range < 3, mods: { armor: 2 }, mods3: { hp: 1.15 } },
+    arcane: { name: 'Arcane College', unit: 'battlemage', icon: 'star', style: 'Win with spells', text: 'Magic units deal 15% more damage and hero skills hit 15% harder.', text3: 'Magic units attack 20% faster and hero skills recharge 15% faster.', who: (u) => u.hero || u.atk === 'magic', mods: { dmg: 1.15, sk: 1.15, ultP: 1.15 }, mods3: { rate: 1.2, skCd: 0.85, ultCd: 0.85 }, heroSkills: true },
+    sky: { name: 'Sky Reach', unit: 'falcon', icon: 'wing', style: 'Own the air', text: 'Flyers cost 20% less and ranged units gain 1 range.', text3: 'Flyers gain 25% health and attack 20% faster.', who: (u) => u.fly || u.range > 3, mods: { range: 1 }, fly: { cost: 0.8 }, fly3: { hp: 1.25, rate: 1.2 } },
   },
   ember: {
-    blood: { name: 'Blood Pact', unit: 'berserker', icon: 'blood', style: 'Never stop attacking', text: 'Melee units heal for 12% of the damage they deal.', text3: 'Melee units attack 15% faster.', who: (u) => u.range < 3, mods: { leech: 0.12 }, mods3: { rate: 1.15 } },
-    spirit: { name: 'Spirit Circle', unit: 'bonecaller', icon: 'skull', style: 'Bury them in the dead', text: 'Magic units deal 20% more damage, and 15% of your fallen rise as skeletons.', text3: '30% of your fallen rise, and hero skills hit 15% harder.', who: (u) => u.hero || u.atk === 'magic', mods: { dmg: 1.2 }, mods3: { sk: 1.15, ultP: 1.15 }, raise: 0.15, raise3: 0.3, heroSkills: true },
+    blood: { name: 'Blood Pact', unit: 'berserker', icon: 'blood', style: 'Never stop attacking', text: 'Melee units heal for 16% of the damage they deal.', text3: 'Melee units attack 20% faster.', who: (u) => u.range < 3, mods: { leech: 0.16 }, mods3: { rate: 1.2 } },
+    spirit: { name: 'Spirit Circle', unit: 'bonecaller', icon: 'skull', style: 'Bury them in the dead', text: 'Magic units deal 15% more damage, and 15% of your fallen rise as skeletons.', text3: '30% of your fallen rise, and hero skills hit 15% harder.', who: (u) => u.hero || u.atk === 'magic', mods: { dmg: 1.15 }, mods3: { sk: 1.15, ultP: 1.15 }, raise: 0.15, raise3: 0.3, heroSkills: true },
     beast: { name: 'Beast Pens', unit: 'rhino', icon: 'claw', style: 'Trample the line', text: 'Mounts and flyers cost 15% less.', text3: 'Mounts and flyers gain 20% health and move 15% faster.', who: (u) => u.beast, mods: { cost: 0.85 }, mods3: { hp: 1.2, speed: 1.15 } },
   },
 };
@@ -81,11 +81,11 @@ export const PATHS = {
     P('Tempest', 'One huge storm', ['Thunderhead is 35% stronger.', { ultP: 1.35 }], ['His attacks have a 25% chance to stun.', { stunC: 0.25 }], ['Thunderhead returns 35% sooner.', { ultCd: 0.65 }])],
   morga: [
     P('Mountain', 'Cannot be moved', ['25% more health.', { hp: 1.25 }], ['Returns 35% of melee damage.', { thorns: 0.35 }], ['5 armour, and she recovers 1.5% health every second.', { armor: 5, regen: 0.015 }]),
-    P('Magma', 'Burns everything', ['Her attacks leave enemies burning.', { burn: 18 }], ['Rockspine is 40% stronger.', { sk: 1.4 }], ['Eruption is 40% stronger and returns 25% sooner.', { ultP: 1.4, ultCd: 0.75 }])],
+    P('Magma', 'Burns everything', ['Her attacks leave enemies burning.', { burn: 28 }], ['Rockspine is 40% stronger.', { sk: 1.4 }], ['Eruption is 40% stronger and returns 25% sooner.', { ultP: 1.4, ultCd: 0.75 }])],
   vexa: [
     P('Gravelord', 'Leads the dead', ['Raise Dead brings one more skeleton.', { count: 1 }], ['Skeletons are 40% stronger.', { sk: 1.4 }], ['Raise Dead returns 35% sooner.', { skCd: 0.65 }]),
     P('Bloodwitch', 'Drains the living', ['Heals for 30% of the damage she deals.', { leech: 0.3 }], ['Soul Harvest covers a 25% wider area and is 25% stronger.', { ultR: 0.25, ultP: 1.25 }], ['Soul Harvest returns 35% sooner.', { ultCd: 0.65 }])],
   throk: [
     P('Alpha', 'Bigger packs', ['Call the Pack brings one more wolf.', { count: 1 }], ['Wolves are 40% stronger.', { sk: 1.4 }], ['Call the Pack returns 30% sooner.', { skCd: 0.7 }]),
-    P('Hunter', 'Kills big targets', ['50% more damage against large units.', { big: 0.5 }], ['Wounds bleed for 16 damage a second.', { bleed: 16 }], ['Stampede is 40% stronger and returns 25% sooner.', { ultP: 1.4, ultCd: 0.75 }])],
+    P('Hunter', 'Kills big targets', ['75% more damage against large units.', { big: 0.75 }], ['Wounds bleed for 26 damage a second.', { bleed: 26 }], ['Stampede is 40% stronger and returns 25% sooner.', { ultP: 1.4, ultCd: 0.75 }])],
 };
