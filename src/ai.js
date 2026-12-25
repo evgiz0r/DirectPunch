@@ -1,5 +1,6 @@
 // The computer opponent. It plays by the same rules as a person and only uses
-// the same calls the interface uses: place, upgrade and master.
+// the same calls the interface uses: place, upgrade, specialise and choosePath.
+import { DOCTRINES, SPECS, PATHS } from './tech.js';
 import { UNITS, FACTIONS, RULES, MAP, DIFFICULTY, DAMAGE } from './data.js';
 
 const G = MAP.grid;
@@ -19,6 +20,7 @@ export class AI {
     this.t = this.d.think;
     const { sim, team } = this;
     if (sim.winner >= 0) return;
+    for (const s of sim.teams[team].slots) if (sim.pathWaiting(s)) sim.choosePath(team, s.id, this.rand() * PATHS[s.type].length | 0);
     if (!this.goal) this.goal = this.pick();
     const g = this.goal;
     if (!g) return;
@@ -32,9 +34,9 @@ export class AI {
       }
       done = true;
     } else {
-      const why = g.mastery ? sim.masteryBlocked(team, g.mastery) : sim.upgradeBlocked(team, g.up);
+      const why = g.spec ? sim.specBlocked(team, g.spec) : sim.upgradeBlocked(team, g.up);
       if (why === 'Not enough gold') return;
-      if (!why) g.mastery ? sim.master(team, g.mastery) : sim.upgrade(team, g.up);
+      if (!why) g.spec ? sim.specialise(team, g.spec, this.pickSpec(g.spec)) : sim.upgrade(team, g.up, this.pickDoctrine());
       done = true;
     }
     if (done) this.goal = null;
@@ -49,7 +51,7 @@ export class AI {
     const foe = sim.teams[1 - team];
     const losing = sim.struct(team, 'tower').dead && !sim.struct(1 - team, 'tower').dead;
 
-    if (n < 3) return { unit: n < 2 ? F.units[0] : F.units[1] };
+    if (n < 3) return { unit: n < 2 ? F.units[0] : F.units[2] };
     const heroes = sim.heroCount(team);
     if (heroes < sim.heroSlots(team) && w >= 1 + heroes * 1.5) {
       const left = F.heroes.filter((h) => !sim.blocked(team, h) || sim.blocked(team, h) === 'Not enough gold');
@@ -67,8 +69,8 @@ export class AI {
     if (n >= 7 && r > 0.82) {
       const count = {};
       for (const s of army) count[s.type] = (count[s.type] || 0) + 1;
-      const best = Object.keys(count).filter((k) => !T.masteries[k] && count[k] >= 3).sort((a, b) => count[b] - count[a])[0];
-      if (best) return { mastery: best };
+      const best = Object.keys(count).filter((k) => T.specs[k] === undefined && count[k] >= 3).sort((a, b) => count[b] - count[a])[0];
+      if (best) return { spec: best };
     }
     if (n + heroes >= G.cols * G.rows - 3) {
       // Camp is full: trade the cheapest unit for something better.
@@ -79,22 +81,40 @@ export class AI {
     return { unit: this.pickUnit(F, T, foe) };
   }
 
+  /** Leans towards the doctrine that fits what it already has. */
+  pickDoctrine() {
+    const T = this.sim.teams[this.team], D = DOCTRINES[T.faction];
+    const score = (d) => this.rand() * 4 + T.slots.filter((s) => d.who(UNITS[s.type])).length * 0.3;
+    return Object.keys(D).map((k) => [score(D[k]), k]).sort((a, b) => b[0] - a[0])[0][1];
+  }
+
+  /** Reads the enemy camp when it is smart enough to, and otherwise guesses. */
+  pickSpec(type) {
+    const foe = this.sim.teams[1 - this.team].slots.map((s) => UNITS[s.type]), n = Math.max(1, foe.length);
+    const share = (f) => foe.filter(f).length / n;
+    const val = (m) => this.rand() * (1.6 - this.d.smart) + (m.airB ? share((u) => u.fly) * 4 - 0.5 : 0) + (m.big ? share((u) => u.big) * 4 - 0.5 : 0)
+      + (m.block ? share((u) => u.range > 3) * 2 - 0.6 : 0) + (m.lightB ? share((u) => u.armorType === 'light') * 2 - 0.6 : 0) + (m.fortB ? 0.1 : 0);
+    const [a, b] = SPECS[type].map((q) => val(q.mods));
+    return a >= b ? 0 : 1;
+  }
+
   /** Scores each unit against what the enemy fields, and keeps the army mixed. */
   pickUnit(F, T, foe) {
-    const open = F.units.filter((id) => UNITS[id].tier <= T.tier);
+    const open = this.sim.roster(this.team).filter((id) => UNITS[id].tier <= T.tier);
     const mine = {};
     let front = 0, total = 0;
     for (const s of T.slots) {
       const u = UNITS[s.type];
       mine[s.type] = (mine[s.type] || 0) + 1;
       total += u.cost;
-      if (u.range < 2) front += u.cost;
+      if (u.range < 2 && !u.suicide) front += u.cost;
     }
-    const e = { light: 0, heavy: 0, air: 0, all: 1, physical: 0 };
+    const e = { light: 0, heavy: 0, air: 0, big: 0, all: 1 };
     for (const s of foe.slots) {
       const u = UNITS[s.type];
       e.all += u.cost; e[u.armorType] += u.cost;
       if (u.fly) e.air += u.cost;
+      if (u.big) e.big += u.cost;
     }
     let best = open[0], bestS = -1;
     for (const id of open) {
@@ -104,9 +124,12 @@ export class AI {
         s += this.d.smart * ((DAMAGE[u.atk].light * e.light + DAMAGE[u.atk].heavy * e.heavy) / e.all - 1);
         s += this.d.smart * (u.hitAir ? 1.6 : -0.5) * (e.air / e.all);
       }
-      if (u.range < 2) s += front / Math.max(1, total) < 0.45 ? 0.9 : -0.3;
+      if (u.doctrine) s += 0.35;
+      if (u.base?.big) s += e.big / e.all * 1.6 - 0.3;
+      if (u.suicide) s += (mine[id] || 0) < T.slots.length * 0.15 ? 0 : -1.5;
+      else if (u.range < 2) s += front / Math.max(1, total) < 0.45 ? 0.9 : -0.3;
       if (u.heal) s += (mine[id] || 0) < T.slots.length * 0.15 ? 0.4 : -1.5;
-      if (u.atk === 'siege') s += (mine[id] || 0) < T.slots.length * 0.18 ? 0.2 : -1;
+      if (u.atk === 'siege' && !u.suicide) s += (mine[id] || 0) < T.slots.length * 0.18 ? 0.2 : -1;
       s -= (mine[id] || 0) / Math.max(4, T.slots.length) * 0.8;
       if (s > bestS) { bestS = s; best = id; }
     }
